@@ -1,0 +1,177 @@
+	private void renderDetail(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float dt, float alpha) {
+		GuiTheme.roundedBox(context, detailX, panelY, detailW, panelH, RADIUS,
+				GuiTheme.alpha(GuiTheme.PANEL_BG, alpha * 0.96F), GuiTheme.alpha(GuiTheme.PANEL_BORDER, alpha));
+		int ix = detailX + 14;
+		int iw = detailW - 28;
+		context.drawText(tr, trim(tr, detailHeading(), iw), ix, panelY + 15, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+		GuiTheme.fill(context, ix, panelY + 33, iw, 1, GuiTheme.alpha(GuiTheme.DIVIDER, alpha));
+
+		int offset = (int) Math.round(detailScroll);
+		int baseY = detailViewY - offset;
+		double contentHeight;
+		if (page == Page.CATEGORY) {
+			if (selectedModule == null) {
+				detailMaxScroll = 0;
+				detailTargetScroll = 0;
+				detailScroll = 0;
+				GuiTheme.roundedFill(context, ix, detailViewY + 6, 4, 4, 2, GuiTheme.alpha(GuiTheme.ACCENT, alpha));
+				context.drawText(tr, trim(tr, "Select a module", iw - 10), ix + 10, detailViewY + 4,
+						GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+				context.drawText(tr, trim(tr, "Pick one from the list to see its settings.", iw), ix, detailViewY + 20,
+						GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+				return;
+			}
+			context.enableScissor(detailX + 1, detailViewY, detailX + detailW - 1, detailViewY + detailViewH);
+			contentHeight = renderModuleDetail(context, tr, ix, iw, offset, mouseX, mouseY, dt, alpha);
+			context.disableScissor();
+		} else {
+			context.enableScissor(detailX + 1, detailViewY, detailX + detailW - 1, detailViewY + detailViewH);
+			contentHeight = switch (page) {
+				case EDITOR -> renderEditorDetail(context, tr, ix, iw, offset, mouseX, mouseY, alpha);
+				case CONFIGS -> renderConfigsDetail(context, tr, ix, iw, offset, alpha);
+				case FRIENDS -> renderFriendsDetail(context, tr, ix, iw, offset, alpha);
+				case SETTINGS -> renderSettingsDetail(context, tr, ix, iw, offset, mouseX, mouseY, alpha);
+				default -> 0;
+			};
+			context.disableScissor();
+		}
+
+		detailMaxScroll = Math.max(0.0, contentHeight + 8 - detailViewH);
+		detailTargetScroll = Math.max(0.0, Math.min(detailMaxScroll, detailTargetScroll));
+		detailScroll += (detailTargetScroll - detailScroll) * (1.0 - Math.exp(-16.0 * dt));
+		if (Math.abs(detailTargetScroll - detailScroll) < 0.05) {
+			detailScroll = detailTargetScroll;
+		}
+		detailScroll = Math.max(0.0, Math.min(detailMaxScroll, detailScroll));
+		if (detailMaxScroll > 0.5) {
+			int trackX = detailX + detailW - 7;
+			GuiTheme.fill(context, trackX, detailViewY, 2, detailViewH, GuiTheme.alpha(GuiTheme.DIVIDER, alpha));
+			float visibleFraction = (float) Math.min(1.0, detailViewH / (detailMaxScroll + detailViewH));
+			int thumbHeight = Math.max(18, Math.round(detailViewH * visibleFraction));
+			int thumbY = detailViewY + (int) Math.round((detailViewH - thumbHeight) * (detailScroll / detailMaxScroll));
+			GuiTheme.fill(context, trackX, thumbY, 2, thumbHeight, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha));
+		}
+	}
+
+	private double renderModuleDetail(DrawContext context, TextRenderer tr, int ix, int iw, int offset,
+			int mouseX, int mouseY, float dt, float alpha) {
+		Module module = selectedModule;
+		int y = detailViewY - offset;
+		int rowH = 24;
+		if (detailW < 176) {
+			GuiTheme.drawSwitch(context, ix, y + 2, 24, 12, module.isEnabled() ? 1.0F : 0.0F, alpha);
+			context.drawText(tr, trim(tr, module.isEnabled() ? "Enabled" : "Disabled", iw - 32), ix + 32, y + 2,
+					GuiTheme.alpha(module.isEnabled() ? GuiTheme.ONLINE : GuiTheme.TEXT_MUTED, alpha), false);
+			y += 18;
+		} else {
+			String pill = module.isEnabled() ? "Enabled" : "Disabled";
+			int pillW = tr.getWidth(pill) + 14;
+			GuiTheme.roundedFill(context, ix, y, pillW, 16, 8,
+					GuiTheme.alpha(module.isEnabled() ? GuiTheme.ONLINE : GuiTheme.TRACK_OFF, alpha * 0.9F));
+			context.drawText(tr, pill, ix + 7, y + 4, GuiTheme.alpha(module.isEnabled() ? GuiTheme.KNOB_ON : GuiTheme.TEXT_DIM, alpha), false);
+			GuiTheme.drawSwitch(context, ix + iw - 24, y + 2, 24, 12, module.isEnabled() ? 1.0F : 0.0F, alpha);
+			y += 22;
+		}
+
+		GuiTheme.roundedFill(context, ix, y, iw, 36, 6, GuiTheme.alpha(GuiTheme.INPUT_BG, alpha * 0.92F));
+		context.drawText(tr, trim(tr, "Keybind", iw - 12), ix + 6, y + 5, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+		boolean capturing = captureModule == module;
+		String keyLabel = capturing ? "Press a key..." : keybindManager.getModuleKey().getDisplayName();
+		int keyLen = tr.getWidth(keyLabel);
+		int keyColor = capturing ? GuiTheme.ACCENT : GuiTheme.TEXT;
+		if (keyLen > iw - 12) {
+			keyLabel = trim(tr, keyLabel, iw - 12);
+			keyLen = tr.getWidth(keyLabel);
+		}
+		int kx = ix + (iw - keyLen) / 2;
+		int ky = y + 20;
+		boolean keyHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, ix, y, iw, 36);
+		if (keyHover) {
+			GuiTheme.outline(context, ix, y, iw, 36, GuiTheme.alpha(GuiTheme.ACCENT, alpha * 0.6F));
+		}
+		context.drawText(tr, keyLabel, kx, ky, GuiTheme.alpha(keyColor, alpha), false);
+		if (capturing && (System.currentTimeMillis() / 500L) % 2L == 0L) {
+			GuiTheme.drawKeyCap(context, ix + iw / 2, ky + tr.fontHeight + 2, "ESC to cancel", alpha * 0.9F);
+		}
+		record(ix, y, iw, 36, Action.KEYBIND, module);
+		y += 44;
+
+		context.drawText(tr, trim(tr, module.getDescription(), iw), ix, y, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+		y += 16;
+		GuiTheme.fill(context, ix, y, iw, 1, GuiTheme.alpha(GuiTheme.DIVIDER, alpha));
+		y += 8;
+		context.drawText(tr, "SETTINGS", ix, y, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha * 0.85F), false);
+		y += 14;
+
+		List<Setting<?>> settings = module.getSettings();
+		if (settings.isEmpty()) {
+			context.drawText(tr, "No settings.", ix, y, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+			y += 14;
+		}
+		for (Setting<?> setting : settings) {
+			if (setting instanceof BoolSetting bool) {
+				context.drawText(tr, trim(tr, bool.getName(), iw - 36), ix, y + 3, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+				GuiTheme.drawSwitch(context, ix + iw - 24, y + 4, 24, 12, bool.get() ? 1.0F : 0.0F, alpha);
+				record(ix, y, iw, rowH, Action.SETTING_BOOL, bool);
+				y += rowH;
+			} else if (setting instanceof ModeSetting mode) {
+				context.drawText(tr, trim(tr, mode.getName(), iw), ix, y + 2, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+				String value = mode.get();
+				int valueW = trimWidth(tr, value, iw - 70);
+				int boxX = ix + iw - valueW - 34;
+				int boxY = y + 13;
+				GuiTheme.roundedFill(context, boxX, boxY, valueW + 34, 18, 6, GuiTheme.alpha(GuiTheme.INPUT_BG, alpha));
+				UiIcons.draw(context, UiIcons.Icon.ARROW_LEFT, boxX + 5, boxY + 5, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha));
+				UiIcons.draw(context, UiIcons.Icon.ARROW_RIGHT, boxX + valueW + 24, boxY + 5, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha));
+				context.drawText(tr, trim(tr, value, iw - 70), boxX + 17, boxY + 5, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+				record(boxX, boxY, 16, 18, Action.MODE_PREV, mode);
+				record(boxX + valueW + 18, boxY, 16, 18, Action.MODE_NEXT, mode);
+				y += 36;
+			} else if (setting instanceof NumberSetting number) {
+				boolean dragging = dragSliderKind == 2 && dragNumberSetting == number;
+				String value = number.display();
+				context.drawText(tr, trim(tr, number.getName(), iw - tr.getWidth(value) - 6), ix, y + 2,
+						GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+				context.drawText(tr, value, ix + iw - tr.getWidth(value), y + 2, GuiTheme.alpha(GuiTheme.ACCENT, alpha), false);
+				int trackY = y + 17;
+				GuiTheme.roundedFill(context, ix, trackY, iw, 4, 2, GuiTheme.alpha(GuiTheme.TRACK_OFF, alpha));
+				double norm = (number.get() - number.getMin()) / (number.getMax() - number.getMin());
+				int fillW = (int) Math.round(iw * Math.max(0.0, Math.min(1.0, norm)));
+				if (fillW > 0) {
+					GuiTheme.roundedFill(context, ix, trackY, fillW, 4, 2, GuiTheme.alpha(GuiTheme.ACCENT, alpha));
+				}
+				int knobX = Math.max(ix, Math.min(ix + iw - 8, ix + fillW - 4));
+				int knobY = trackY - 2;
+				GuiTheme.roundedBox(context, knobX, knobY, 8, 8, 4,
+						GuiTheme.alpha(dragging ? GuiTheme.KNOB_ON : GuiTheme.KNOB_OFF, alpha), GuiTheme.alpha(GuiTheme.ACCENT, alpha));
+				int hitY = y + 12;
+				record(ix, hitY, iw, 14, Action.SLIDER_START, number);
+				if (dragging) {
+					dragSliderX1 = ix;
+					dragSliderW = iw;
+				}
+				y += 34;
+			} else if (setting instanceof StringSetting string) {
+				boolean focused = editSetting == string;
+				context.drawText(tr, trim(tr, string.getName(), iw), ix, y + 2, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+				String shown = string.get().isEmpty() && !focused ? string.getDefault() : string.get();
+				int shownColor = string.get().isEmpty() && !focused ? GuiTheme.TEXT_MUTED : GuiTheme.TEXT;
+				drawInput(context, tr, ix, y + 14, iw, 18, focused, shown, shownColor, alpha);
+				if (focused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
+					int caretX = ix + 6 + Math.min(iw - 12, tr.getWidth(shown));
+					GuiTheme.fill(context, caretX, y + 19, 1, tr.fontHeight, GuiTheme.alpha(GuiTheme.ACCENT, alpha));
+				}
+				record(ix, y + 14, iw, 18, Action.SETTING_STRING, string);
+				y += 38;
+			}
+		}
+
+		y += 4;
+		int resetW = Math.min(iw, 120);
+		boolean resetHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, ix, y, resetW, 22);
+		drawSmallButton(context, tr, "Reset settings", ix, y, resetW, 22, resetHover, true, alpha);
+		record(ix, y, resetW, 22, Action.RESET_MODULE, module);
+		y += 30;
+		return y - (detailViewY - offset);
+	}
+
