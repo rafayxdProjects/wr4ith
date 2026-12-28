@@ -1,0 +1,223 @@
+# WR4ITH
+
+[![Latest release](https://img.shields.io/github/v/release/rafayxdProjects/wr4ith?label=release&color=4169E1)](https://github.com/rafayxdProjects/wr4ith/releases/latest)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.21.11-62B47A)](https://www.minecraft.net)
+[![Mod loader](https://img.shields.io/badge/Loader-Fabric-DBB69B)](https://fabricmc.net)
+[![License](https://img.shields.io/github/license/rafayxdProjects/wr4ith?color=4169E1)](LICENSE)
+
+A lightweight Minecraft **1.21.11 Fabric** ghost client for private testing worlds.
+Small feature set, modular architecture, a three-panel dark menu, keybinds and a JSON config.
+
+> Use this client only in private testing environments (singleplayer or a server you own).
+> It contains no anti-cheat bypass code and never touches other players' inventories.
+
+## Releases
+
+All versions are in [Releases](https://github.com/rafayxdProjects/wr4ith/releases).
+Every version is built for **Minecraft 1.21.11** with the **Fabric** mod loader.
+Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
+
+| Version | Minecraft | Mod loader | Jar name | Summary |
+| --- | --- | --- | --- | --- |
+| [1.3](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.3) | 1.21.11 | Fabric | `wr4ith-1.3.jar` | ESP expansion, combat expansion, Combat Suite, HUD switch. Latest. |
+| [1.2](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.2) | 1.21.11 | Fabric | `wr4ith-1.2.jar` | Search, config profiles, HUD editor, toggle sounds, friends, themes. |
+| [1.1](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.1) | 1.21.11 | Fabric | `wr4ith-1.1.jar` | Renamed to WR4ITH, `[WR4ITH]` notifications, fixes. |
+| [1.0.0](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.0.0) | 1.21.11 | Fabric | `ghostclient-1.0.0.jar` | First release. |
+
+See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
+Download the newest jar from the [latest release](https://github.com/rafayxdProjects/wr4ith/releases/latest).
+The source code in this repository is version 1.3.
+
+## Build
+
+Requirements: **JDK 21** and an internet connection for the first build.
+
+```bash
+./gradlew build
+```
+
+The mod jar is written to `build/libs/wr4ith-1.3.jar` (ignore the `-sources` jar).
+On Windows use `gradlew.bat build`.
+
+To try it in a development client:
+
+```bash
+./gradlew runClient
+```
+
+### Install
+
+1. Install Fabric Loader 0.18 or newer for Minecraft 1.21.11.
+2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.3.jar` in `.minecraft/mods`.
+3. Start the game.
+
+## Usage
+
+Press **Right Shift** in game to open or close the menu. The menu fades and scales in
+and out when GUI Animations are on. The window has three panels:
+
+- **Left sidebar**: logo and version, module categories (Combat, Player, Render, Misc),
+  other pages (Editor, Configs, Friends, Settings), quick switches for Animations, Sounds
+  and HUD, and your player profile.
+- **Center panel**: search bar and module cards, or the content of the selected page.
+- **Right panel**: settings for the selected module, or options for the selected page.
+
+### Controls
+
+- **Search modules**: click the search bar and type. Results update on every key press
+  and include every category. Press `Esc` to clear the query, then again to leave the field.
+- **Cards**: click a card to open it in the right panel. Click its switch to turn the
+  module on or off. The switch animates when the state changes.
+- **Module panel**: the switch toggles the module. Click the keybind pill, then press a
+  key. `Esc`, `Delete` or `Backspace` clears a module keybind to `NONE`.
+- **Settings**: click switches, drag sliders, click `<` / `>` to change modes, and click
+  a text setting to type. `Esc` or `Enter` finishes.
+- **Reset module settings** restores the defaults of that module's settings.
+- `Esc` closes the right panel field or keybind capture first, then closes the menu.
+  Changes are saved to `config/ghostclient.json`.
+- Module keybinds work while no screen is open. Keybind toggles are saved immediately.
+
+## Added in 1.2
+
+| Feature | Where | Details |
+| --- | --- | --- |
+| Module Search | Center search bar | Instant search by name, id, description or category. Every word must match. |
+| Config Profiles | Configs page | Save the full client state under a name, then load or delete it. Files are in `config/ghostclient/profiles/<name>.json`. |
+| HUD Editor | Editor page | Shows FPS, Coordinates, Speed and Direction. Drag a widget in the preview to move it. Toggle each widget on the right. |
+| Toggle Sounds | Settings page and sidebar | Plays a short generated sound when a module is toggled. Presets: Chime, Click, Pop. |
+| Notifications | Settings page and sidebar | Turns the navy blue `[WR4ITH]` chat messages on or off. |
+| GUI Animations | Settings page and sidebar | Smooth open and close animation. Can be switched off for an instant close. |
+| Friend Manager | Friends page | Add or remove player names. Player ESP has a **Friend Filter** setting: All, Hide Friends, Only Friends. |
+| Theme Selector | Settings page | Three themes: Dark, Charcoal and Midnight. |
+
+## Added in 1.3
+
+| Feature | Where | Details |
+| --- | --- | --- |
+| HUD switch | Sidebar `HUD` and Settings > HUD Overlay | Turns the whole in-game HUD overlay (FPS, XYZ, Speed, Facing) on or off. Saved as `hud_enabled`. |
+| Crystal ESP | Render | Highlights End Crystals. Settings: Range, Color, Style (Outline / Fill / Both), Show Labels. |
+| Item ESP | Render | Highlights dropped items. Settings: Range, Show Item Names, Filter Mode (All / Whitelist / Blacklist), Item Filter (comma-separated ids or names), Show Distance, Fill Boxes. |
+| Projectile ESP | Render | Highlights arrows and other projectiles. Settings: Range, Color, Style, Show Trajectory, Trajectory Ticks, Show Names. |
+| Spawner ESP | Render | Highlights mob spawners. Settings: Range, Color, Fill Boxes, Show Labels. |
+| Block ESP | Render | Finds selected blocks with cached, time-sliced scanning (one chunk per tick). Settings: Range, Blocks (comma-separated ids), Color, Fill Boxes, Show Labels. |
+| Storage ESP filters | Render | New container filters: Chests, Shulker Boxes, Barrels & Hoppers, Machines, Ender Chests & Shelf. |
+| Auto GG | Combat | Sends a chat message after a victory line in chat. Settings: Message, Cooldown (s). The cooldown prevents duplicates. |
+| Hit Sound | Combat | Plays a generated sound after a confirmed hit. Settings: Sound, Volume, Players Only. |
+| Auto Totem | Combat | Swaps a Totem of Undying into your offhand. Settings: Only When Low, Health Threshold, Delay (ticks). |
+| Auto Armor | Combat | Equips better armor from your inventory (uses real armor values). Setting: Delay (ticks). |
+| Combat Notifications | Combat | Chat alerts for hits, kills and low health. Settings: Notify On Hit, Notify On Kill, Notify On Low Health, Low Health Threshold. |
+| Combat Statistics | Combat | Tracks session kills, hits and deaths, with a small overlay. Setting: Show Overlay. |
+| Auto Crystal | Combat | Places End Crystals on obsidian or bedrock under a target, then attacks crystals near the target. Settings: Target Range, Place Crystals, Break Crystals, Players Only, Delay (ms), Min Self Distance. |
+| Auto Anchor | Combat | Charges a Respawn Anchor near a target with glowstone, then detonates it. Settings: Target Range, Charge With Glowstone, Detonate Anchors, Players Only, Delay (ms), Min Self Distance. |
+| Combat Suite | Combat | Master module. Turns on only the selected combat modules, remembers previous states and restores them when turned off. Presets: Custom, PvP, Crystal, Anchor, Basic. |
+
+Combat Suite rules:
+
+- It only manages combat modules. It never enables every client module.
+- Presets select a fixed set. **Custom** uses the individual switches.
+- Conflicts are skipped: Triggerbot with Kill Aura, and Auto Crystal with Auto Anchor.
+  If an unselected module that is already on conflicts with the selection, the suite turns
+  it off and restores it when the suite is turned off.
+- Modules are toggled through normal module state, so no extra event listeners are added.
+
+## Modules
+
+### Combat
+
+| Module | Description | Settings |
+| --- | --- | --- |
+| Triggerbot | Attacks the entity under your crosshair once the attack cooldown is ready. | Min Cooldown, Players Only, Only Crits, Swing Hand |
+| Auto Swing | Swings your hand automatically at a set interval. | Delay (ms), Only When Ready, Weapons Only |
+| Kill Aura | Attacks the nearest valid target in range and turns toward it. **Private testing only.** | Range, Attacks / sec, Min Cooldown, Rotation, Rotation Speed, Players Only, Swing Hand |
+| Auto GG | Sends a message after a confirmed victory. | Message, Cooldown (s) |
+| Hit Sound | Plays a sound after confirmed hits. | Sound, Volume, Players Only |
+| Auto Totem | Swaps a totem into the offhand. | Only When Low, Health Threshold, Delay (ticks) |
+| Auto Armor | Equips better armor from your inventory. | Delay (ticks) |
+| Combat Notifications | Chat alerts for combat events. | Notify On Hit, Notify On Kill, Notify On Low Health, Low Health Threshold |
+| Combat Statistics | Session kills, hits and deaths. | Show Overlay |
+| Auto Crystal | Crystal combat helper. **Private testing only.** | Target Range, Place Crystals, Break Crystals, Players Only, Delay (ms), Min Self Distance |
+| Auto Anchor | Anchor combat helper. **Private testing only.** | Target Range, Charge With Glowstone, Detonate Anchors, Players Only, Delay (ms), Min Self Distance |
+| Combat Suite | Master switch with presets and state restore. | Preset, individual module switches |
+
+### Player
+
+| Module | Description | Settings |
+| --- | --- | --- |
+| NoFall | Sends an on-ground packet while falling so the server resets fall distance. **Private testing only.** | Min Fall Distance |
+
+### Render
+
+| Module | Description | Settings |
+| --- | --- | --- |
+| Storage ESP | Highlights containers. Chests are yellow and double chests are one box. | Range, Show Labels, Show Distance, Fill Boxes, Chests, Shulker Boxes, Barrels & Hoppers, Machines, Ender Chests & Shelf |
+| Entity ESP | Highlights living entities. | Range, Health Bar, Show Names, Show Distance, Fill Boxes |
+| Player ESP | Highlights other players. | Range, Health Bar, Show Names, Show Distance, Fill Boxes, Friend Filter |
+| Crystal ESP | Highlights End Crystals. | Range, Color, Style, Show Labels |
+| Item ESP | Highlights dropped items. | Range, Show Item Names, Filter Mode, Item Filter, Show Distance, Fill Boxes |
+| Projectile ESP | Highlights projectiles and their path. | Range, Color, Style, Show Trajectory, Trajectory Ticks, Show Names |
+| Spawner ESP | Highlights mob spawners. | Range, Color, Fill Boxes, Show Labels |
+| Block ESP | Finds selected blocks with a cached scan. | Range, Blocks, Color, Fill Boxes, Show Labels |
+
+### Misc
+
+| Module | Description | Settings |
+| --- | --- | --- |
+| Chat Spammer | Repeats a custom message in chat. **Private testing only.** | Message, Interval (s), Started |
+
+ESP is drawn as 2D screen-space rectangles, projected from the exact view and projection
+matrices of the current world frame. Boxes are visible through walls.
+
+## Config file
+
+`config/ghostclient.json` stores:
+
+- `gui_key` and the `modules` section (enabled state, keybind, every setting).
+- `settings`: theme, GUI animations, sounds, sound preset, sound volume, notifications, HUD.
+- `friends`: player names for the Player ESP friend filter.
+- `hud`: visibility and normalized position of each HUD widget.
+
+Old configs still load: missing sections keep their default values.
+Profiles use the same JSON layout, so the main config can be copied into the profiles folder.
+
+## Architecture
+
+```
+com.ghostclient
+├── GhostClient          entry point; owns services and posts tick events
+├── ClientHooks          registers each Fabric hook exactly once
+├── event/               EventBus, TickEvent, Render2DEvent, WorldChangeEvent, AttackEvent, ChatMessageEvent
+├── module/              Module, ModuleManager, Category + combat/player/render/misc modules
+├── setting/             BoolSetting, NumberSetting, ModeSetting, StringSetting
+├── notify/              Notifier (centralized chat notifications)
+├── sound/               SoundManager (generated toggle and hit sounds)
+├── keybind/             Keybind, KeybindManager
+├── render/              RenderMatrices, EspRenderer, EspColors
+├── hud/                 HudWidget, HudManager (HUD widgets and editor data)
+├── friends/             FriendManager (friend list)
+├── config/              ClientSettings, ConfigManager, ProfileManager
+├── gui/                 ClickGui, GuiTheme (themes and rounded drawing), UiIcons
+└── mixin/               WorldRendererMixin, ClientPlayerInteractionManagerMixin, ChatHudMixin
+```
+
+- **One hook per event.** `ClientHooks` registers one tick callback, one HUD element and one
+  shutdown callback. `ModuleManager` subscribes once to the event bus and dispatches to modules.
+  `HudManager` gets the same render event after modules.
+- **Independent modules.** Modules only use the base class, settings and the shared render helpers.
+  A module that throws during a tick, render, attack or chat event is logged and disabled.
+- **User actions only.** Chat notifications and toggle sounds are called from `Module.toggle()`,
+  never from `setEnabled()`, so loading a config or a profile is silent.
+- **Null-safe.** Every module checks for a player, world and screen state before acting, and
+  clears caches on world change.
+- **Lightweight.** Dependencies: Fabric Loader, Fabric API and libraries Minecraft already bundles.
+
+## Versions
+
+| Component | Version |
+| --- | --- |
+| Minecraft | 1.21.11 |
+| Fabric Loader | 0.20.1 (requires 0.18+) |
+| Fabric API | 0.141.7+1.21.11 |
+| Yarn mappings | 1.21.11+build.6 |
+| Fabric Loom | 1.14.10 |
+| Gradle | 9.2.1 |
+| Java | 21 |
