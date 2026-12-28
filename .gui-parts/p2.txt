@@ -1,0 +1,279 @@
+	// ------------------------------------------------------------------ sidebar
+
+	private static UiIcons.Icon categoryIcon(Category category) {
+		return switch (category) {
+			case COMBAT -> UiIcons.Icon.COMBAT;
+			case PLAYER -> UiIcons.Icon.PLAYER;
+			case RENDER -> UiIcons.Icon.RENDER;
+			case MISC -> UiIcons.Icon.MISC;
+		};
+	}
+
+	private static UiIcons.Icon pageIcon(Page page) {
+		return switch (page) {
+			case EDITOR -> UiIcons.Icon.EDITOR;
+			case CONFIGS -> UiIcons.Icon.CONFIGS;
+			case FRIENDS -> UiIcons.Icon.FRIENDS;
+			case SETTINGS -> UiIcons.Icon.SETTINGS;
+			default -> UiIcons.Icon.MISC;
+		};
+	}
+
+	private static String pageTitle(Page page) {
+		return switch (page) {
+			case EDITOR -> "Editor";
+			case CONFIGS -> "Configs";
+			case FRIENDS -> "Friends";
+			case SETTINGS -> "Settings";
+			default -> "Modules";
+		};
+	}
+
+	private void renderSidebar(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float alpha) {
+		GuiTheme.roundedBox(context, sideX, panelY, sideW, panelH, RADIUS,
+				GuiTheme.alpha(GuiTheme.SIDEBAR_BG, alpha * 0.96F), GuiTheme.alpha(GuiTheme.PANEL_BORDER, alpha));
+		int ix = sideX + 12;
+		int top = panelY + 13;
+		UiIcons.draw(context, UiIcons.Icon.LOGO, ix, top, GuiTheme.alpha(GuiTheme.ACCENT, alpha));
+		if (sideW >= 118) {
+			context.drawText(tr, GhostClient.MOD_NAME, ix + 17, top - 1, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+			context.drawText(tr, "version " + GhostClient.MOD_VERSION, ix + 17, top + 9,
+					GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+		} else {
+			context.drawText(tr, GhostClient.MOD_NAME, ix + 17, top, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+		}
+
+		context.drawText(tr, "FEATURES", ix + 2, navFirstY - 11, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha * 0.85F), false);
+		Category[] categories = Category.values();
+		for (int i = 0; i < categories.length; i++) {
+			Category category = categories[i];
+			int rowY = navFirstY + i * (navRowH + navGap);
+			boolean active = page == Page.CATEGORY && selectedCategory == category;
+			boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, sideX + 6, rowY, sideW - 12, navRowH);
+			drawNavRow(context, tr, sideX + 6, rowY, sideW - 12, navRowH, category.getDisplayName(),
+					String.valueOf(moduleManager.getByCategory(category).size()), categoryIcon(category), active, hovered,
+					alpha, mouseX, mouseY, Action.NAV_CATEGORY, category);
+		}
+
+		context.drawText(tr, "OTHERS", ix + 2, othersLabelY, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha * 0.85F), false);
+		Page[] pages = {Page.EDITOR, Page.CONFIGS, Page.FRIENDS, Page.SETTINGS};
+		for (int i = 0; i < pages.length; i++) {
+			Page target = pages[i];
+			int rowY = othersFirstY + i * (navRowH + navGap);
+			boolean active = page == target;
+			boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, sideX + 6, rowY, sideW - 12, navRowH);
+			drawNavRow(context, tr, sideX + 6, rowY, sideW - 12, navRowH, pageTitle(target), null,
+					pageIcon(target), active, hovered, alpha, mouseX, mouseY, Action.NAV_PAGE, target);
+		}
+
+		if (showQuick) {
+			drawQuickToggle(context, tr, "Animations", clientSettings.isGuiAnimations(), ToggleKey.ANIMATIONS,
+					quickY, mouseX, mouseY, alpha);
+			drawQuickToggle(context, tr, "Sounds", clientSettings.isSoundsEnabled(), ToggleKey.SOUNDS,
+					quickY + 20, mouseX, mouseY, alpha);
+			drawQuickToggle(context, tr, "HUD", clientSettings.isHudEnabled(), ToggleKey.HUD,
+					quickY + 40, mouseX, mouseY, alpha);
+		}
+
+		if (showProfile) {
+			String username = MinecraftClient.getInstance().getSession().getUsername();
+			if (username == null || username.isEmpty()) {
+				username = "Player";
+			}
+			int avatar = 22;
+			int ax = sideX + 12;
+			int ay = profileY + 8;
+			GuiTheme.roundedBox(context, ax, ay, avatar, avatar, avatar / 2,
+					GuiTheme.alpha(GuiTheme.NAV_ACTIVE_BG, alpha * 0.96F), GuiTheme.alpha(GuiTheme.NAV_ACTIVE_BORDER, alpha));
+			String initial = username.substring(0, 1).toUpperCase(Locale.ROOT);
+			context.drawText(tr, initial, ax + (avatar - tr.getWidth(initial)) / 2, ay + (avatar - tr.fontHeight) / 2,
+					GuiTheme.alpha(GuiTheme.ACCENT, alpha), false);
+			int tx = ax + avatar + 7;
+			int nameMax = Math.max(8, sideX + sideW - 8 - tx);
+			context.drawText(tr, trim(tr, username, nameMax), tx, ay - 1, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+			GuiTheme.roundedFill(context, tx, ay + 13, 4, 4, 2, GuiTheme.alpha(GuiTheme.ONLINE, alpha));
+			context.drawText(tr, "Online", tx + 7, ay + 11, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+		}
+	}
+
+	private void drawNavRow(DrawContext context, TextRenderer tr, int x, int y, int w, int h, String label, String count,
+			UiIcons.Icon icon, boolean active, boolean hovered, float alpha, double mouseX, double mouseY,
+			Action action, Object data) {
+		if (active) {
+			GuiTheme.roundedBox(context, x, y, w, h, 7, GuiTheme.alpha(GuiTheme.NAV_ACTIVE_BG, alpha * 0.96F),
+					GuiTheme.alpha(GuiTheme.NAV_ACTIVE_BORDER, alpha));
+		} else if (hovered) {
+			GuiTheme.roundedFill(context, x, y, w, h, 7, GuiTheme.alpha(GuiTheme.CARD_HOVER, alpha * 0.75F));
+		}
+		int color = active ? GuiTheme.TEXT : GuiTheme.TEXT_DIM;
+		UiIcons.draw(context, icon, x + 9, y + (h - 8) / 2, GuiTheme.alpha(active ? GuiTheme.ACCENT : color, alpha));
+		int textX = x + 23;
+		int countW = count == null ? 0 : tr.getWidth(count) + 4;
+		context.drawText(tr, trim(tr, label, Math.max(8, w - 32 - countW)), textX, y + (h - tr.fontHeight) / 2,
+				GuiTheme.alpha(color, alpha), false);
+		if (count != null) {
+			context.drawText(tr, count, x + w - 9 - tr.getWidth(count), y + (h - tr.fontHeight) / 2,
+					GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+		}
+		if (hitsEnabled) {
+			record(x, y, w, h, action, data);
+		}
+	}
+
+	private void drawQuickToggle(DrawContext context, TextRenderer tr, String label, boolean on, ToggleKey key,
+			int y, int mouseX, int mouseY, float alpha) {
+		boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, sideX + 6, y - 2, sideW - 12, 19);
+		context.drawText(tr, label, sideX + 14, y + 1, GuiTheme.alpha(hovered ? GuiTheme.TEXT : GuiTheme.TEXT_DIM, alpha), false);
+		GuiTheme.drawSwitch(context, sideX + sideW - 14 - 24, y + 1, 24, 12, on ? 1.0F : 0.0F, alpha);
+		if (hitsEnabled) {
+			record(sideX + 6, y - 2, sideW - 12, 19, Action.TOGGLE_QUICK, key);
+		}
+	}
+
+	// ------------------------------------------------------------------ center panel
+
+	private void renderCenter(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float dt, float alpha) {
+		GuiTheme.roundedBox(context, centerX, panelY, centerW, panelH, RADIUS,
+				GuiTheme.alpha(GuiTheme.PANEL_BG, alpha * 0.96F), GuiTheme.alpha(GuiTheme.PANEL_BORDER, alpha));
+		switch (page) {
+			case CATEGORY -> renderCategoryCenter(context, tr, mouseX, mouseY, dt, alpha);
+			case EDITOR -> renderEditorCenter(context, tr, mouseX, mouseY, alpha);
+			case CONFIGS -> renderConfigsCenter(context, tr, mouseX, mouseY, dt, alpha);
+			case FRIENDS -> renderFriendsCenter(context, tr, mouseX, mouseY, dt, alpha);
+			case SETTINGS -> renderSettingsCenter(context, tr, mouseX, mouseY, dt, alpha);
+		}
+	}
+
+	private List<Module> visibleModules() {
+		String query = searchQuery.trim();
+		if (!query.isEmpty()) {
+			return moduleManager.search(query);
+		}
+		return moduleManager.getByCategory(selectedCategory);
+	}
+
+	private void ensureSelection(List<Module> visible) {
+		if (visible.isEmpty()) {
+			if (!searchQuery.trim().isEmpty()) {
+				selectedModule = null;
+			}
+			return;
+		}
+		if (selectedModule == null || !visible.contains(selectedModule)) {
+			selectedModule = visible.get(0);
+		}
+	}
+
+	private void updateCenterScroll(double contentHeight, double viewportHeight, float dt) {
+		scrollMax = Math.max(0.0, contentHeight - viewportHeight);
+		targetScroll = Math.max(0.0, Math.min(scrollMax, targetScroll));
+		scroll += (targetScroll - scroll) * (1.0 - Math.exp(-16.0 * dt));
+		if (Math.abs(targetScroll - scroll) < 0.05) {
+			scroll = targetScroll;
+		}
+		scroll = Math.max(0.0, Math.min(scrollMax, scroll));
+	}
+
+	private void drawScrollbar(DrawContext context, float alpha) {
+		if (scrollMax <= 0.5) {
+			return;
+		}
+		int trackX = centerX + centerW - 8;
+		GuiTheme.fill(context, trackX, listY, 2, listH, GuiTheme.alpha(GuiTheme.DIVIDER, alpha));
+		double contentHeight = scrollMax + listH;
+		float visibleFraction = (float) Math.min(1.0, listH / contentHeight);
+		int thumbHeight = Math.max(20, Math.round(listH * visibleFraction));
+		int thumbY = listY + (int) Math.round((listH - thumbHeight) * (scroll / scrollMax));
+		GuiTheme.fill(context, trackX, thumbY, 2, thumbHeight, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha));
+	}
+
+	private void drawPageHeader(DrawContext context, TextRenderer tr, String title, String subtitle, float alpha) {
+		context.drawText(tr, title, centerX + 14, panelY + 17, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+		if (subtitle != null) {
+			context.drawText(tr, trim(tr, subtitle, centerW - 28), centerX + 14, panelY + 32,
+					GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+		}
+	}
+
+	private void renderCategoryCenter(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float dt, float alpha) {
+		renderSearchBar(context, tr, mouseX, mouseY, alpha);
+		List<Module> visible = visibleModules();
+		ensureSelection(visible);
+
+		String heading = searchQuery.trim().isEmpty() ? selectedCategory.getDisplayName() : "Search results";
+		String summary = visible.size() + (visible.size() == 1 ? " module" : " modules");
+		int headY = listY - 19;
+		context.drawText(tr, heading, listX, headY, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+		context.drawText(tr, summary, listX + listW - tr.getWidth(summary), headY, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+
+		if (visible.isEmpty()) {
+			scrollMax = 0;
+			targetScroll = 0;
+			scroll = 0;
+			drawEmptyState(context, tr, "No modules found", "Try a different search.", listY, alpha);
+			return;
+		}
+
+		int cols = listW >= 330 ? 2 : 1;
+		int colGap = 8;
+		int cardH = 46;
+		int colW = (listW - colGap * (cols - 1)) / cols;
+		int rows = (visible.size() + cols - 1) / cols;
+		double contentHeight = rows * (cardH + colGap) - colGap;
+		updateCenterScroll(contentHeight, listH, dt);
+
+		context.enableScissor(listX, listY, listX + listW, listY + listH);
+		for (int i = 0; i < visible.size(); i++) {
+			int col = i % cols;
+			int row = i / cols;
+			int x = listX + col * (colW + colGap);
+			int y = listY + row * (cardH + colGap) - (int) Math.round(scroll);
+			if (y + cardH < listY || y > listY + listH) {
+				continue;
+			}
+			renderModuleCard(context, tr, visible.get(i), x, y, colW, cardH, mouseX, mouseY, dt, alpha);
+		}
+		context.disableScissor();
+		drawScrollbar(context, alpha);
+	}
+
+	private void renderSearchBar(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float alpha) {
+		boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, searchX, searchY, searchW, SEARCH_H);
+		int bg = GuiTheme.lerp(GuiTheme.SEARCH_BG, GuiTheme.CARD_BG, searchFocused ? 0.6F : (hovered ? 0.25F : 0.0F));
+		int border = GuiTheme.lerp(GuiTheme.BORDER, GuiTheme.ACCENT, searchFocused ? 0.8F : (hovered ? 0.3F : 0.0F));
+		GuiTheme.roundedBox(context, searchX, searchY, searchW, SEARCH_H, 8,
+				GuiTheme.alpha(bg, alpha * 0.96F), GuiTheme.alpha(border, alpha));
+		int iconColor = searchFocused ? GuiTheme.ACCENT : GuiTheme.TEXT_MUTED;
+		UiIcons.draw(context, UiIcons.Icon.SEARCH, searchX + 10, searchY + (SEARCH_H - 8) / 2, GuiTheme.alpha(iconColor, alpha));
+
+		int textX = searchX + 24;
+		int maxTextW = Math.max(10, searchW - 24 - (searchQuery.isEmpty() ? 8 : 26));
+		String shown;
+		int textColor;
+		if (searchQuery.isEmpty()) {
+			shown = searchFocused ? "" : "Search modules...";
+			textColor = GuiTheme.TEXT_MUTED;
+		} else {
+			shown = tail(tr, searchQuery, maxTextW);
+			textColor = GuiTheme.TEXT;
+		}
+		context.drawText(tr, shown, textX, searchY + (SEARCH_H - tr.fontHeight) / 2, GuiTheme.alpha(textColor, alpha), false);
+		if (searchFocused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
+			int caretX = textX + (shown.isEmpty() ? 0 : tr.getWidth(shown)) + 1;
+			GuiTheme.fill(context, caretX, searchY + 8, 1, SEARCH_H - 16, GuiTheme.alpha(GuiTheme.ACCENT, alpha));
+		}
+		if (hitsEnabled) {
+			record(searchX, searchY, searchW, SEARCH_H, Action.SEARCH_FOCUS, null);
+		}
+		if (!searchQuery.isEmpty()) {
+			int bx = searchX + searchW - 22;
+			int by = searchY + 5;
+			boolean clearHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, bx, by, 18, 18);
+			UiIcons.draw(context, UiIcons.Icon.CLOSE, bx + 5, by + 5,
+					GuiTheme.alpha(clearHover ? GuiTheme.TEXT : GuiTheme.TEXT_MUTED, alpha));
+			if (hitsEnabled) {
+				record(bx, by, 18, 18, Action.SEARCH_CLEAR, null);
+			}
+		}
+	}
+
