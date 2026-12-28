@@ -1,0 +1,27 @@
+name: Assemble ClickGui source
+
+on:
+  push:
+    paths:
+      - '.gui-parts/ready.txt'
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join parts into ClickGui.java
+        run: |
+          mkdir -p src/main/java/com/ghostclient/gui
+          cat .gui-parts/p1.txt .gui-parts/p2.txt .gui-parts/p3.txt .gui-parts/p4.txt .gui-parts/p5.txt .gui-parts/p6.txt .gui-parts/p7.txt > src/main/java/com/ghostclient/gui/ClickGui.java
+          wc -c src/main/java/com/ghostclient/gui/ClickGui.java
+      - name: Commit assembled file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/main/java/com/ghostclient/gui/ClickGui.java
+          git commit -m "Add ClickGui.java source"
+          git push origin HEAD:main
