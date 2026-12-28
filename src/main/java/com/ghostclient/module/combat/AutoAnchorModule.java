@@ -1,10 +1,15 @@
 package com.ghostclient.module.combat;
 
+import com.ghostclient.GhostClient;
+import com.ghostclient.combat.CombatManager;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
 import com.ghostclient.setting.BoolSetting;
 import com.ghostclient.setting.NumberSetting;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.RespawnAnchorBlock;
@@ -21,9 +26,12 @@ import net.minecraft.util.math.Vec3d;
 
 /**
  * Anchor combat helper for private testing worlds: charges a respawn anchor near the
- * target with glowstone, then detonates it when it is safe to do so.
+ * combat target with glowstone, then detonates it when the player is at a safe distance.
  */
 public final class AutoAnchorModule extends Module {
+	private static final int SEARCH_RADIUS = 2;
+	private static final double SAFE_REACH_SQ = CombatHelper.PLACE_REACH_SQ;
+
 	private final NumberSetting range = addSetting(
 			new NumberSetting("range", "Target Range", 5.0, 2.0, 8.0, 0.5));
 	private final BoolSetting charge = addSetting(
@@ -59,68 +67,92 @@ public final class AutoAnchorModule extends Module {
 	public void onTick(MinecraftClient client) {
 		ClientPlayerEntity player = client.player;
 		ClientWorld world = client.world;
-		if (player == null || world == null || client.interactionManager == null || client.currentScreen != null) {
-			return;
-		}
-		if (!player.isAlive() || player.isSpectator()) {
+		if (!CombatHelper.canAct(client)) {
 			return;
 		}
 		long now = System.nanoTime();
 		if (now < nextActionNanos) {
 			return;
 		}
-		LivingEntity target = CombatHelper.findTarget(player, world, range.getValue(), playersOnly.getValue());
+		CombatManager combat = GhostClient.get() == null ? null : GhostClient.get().getCombatManager();
+		LivingEntity target = combat != null
+				? combat.getTargetFor(this, player, world, range.getValue(), playersOnly.getValue())
+				: CombatHelper.findTarget(player, world, range.getValue(), playersOnly.getValue());
 		if (target == null) {
 			return;
 		}
 
+		List<BlockPos> anchors = findAnchors(world, player, target);
+		if (anchors.isEmpty()) {
+			return;
+		}
+		Vec3d eye = player.getEyePos();
+		for (BlockPos pos : anchors) {
+			BlockState state = world.getBlockState(pos);
+			int charges = state.get(RespawnAnchorBlock.CHARGES);
+			Vec3d hitPos = new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
+			if (eye.squaredDistanceTo(hitPos) > SAFE_REACH_SQ) {
+				continue;
+			}
+			double selfDistanceSq = player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+			if (charges == 0 && charge.getValue()) {
+				Hand glowstone = CombatHelper.selectItem(player, stack -> stack.isOf(Items.GLOWSTONE));
+				if (glowstone == null) {
+					continue;
+				}
+				if (combat != null && !combat.tryClaimAction(getId())) {
+					return;
+				}
+				BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, pos, false);
+				if (client.interactionManager.interactBlock(player, glowstone, hit).isAccepted()) {
+					player.swingHand(glowstone);
+					nextActionNanos = now + delayNanos();
+				}
+				return;
+			}
+			if (charges > 0 && detonate.getValue()) {
+				double safe = safeDistance.getValue();
+				if (selfDistanceSq < safe * safe) {
+					continue;
+				}
+				Hand hand = CombatHelper.handNotHolding(player, Items.GLOWSTONE);
+				if (hand == null) {
+					continue;
+				}
+				if (combat != null && !combat.tryClaimAction(getId())) {
+					return;
+				}
+				BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, pos, false);
+				if (client.interactionManager.interactBlock(player, hand, hit).isAccepted()) {
+					player.swingHand(hand);
+					nextActionNanos = now + delayNanos();
+				}
+				return;
+			}
+		}
+	}
+
+	/** Anchors within reach of the player, closest to the target first. */
+	private List<BlockPos> findAnchors(ClientWorld world, ClientPlayerEntity player, LivingEntity target) {
 		BlockPos center = target.getBlockPos();
-		for (int dx = -1; dx <= 1; dx++) {
-			for (int dz = -1; dz <= 1; dz++) {
-				for (int dy = 0; dy <= 1; dy++) {
+		List<BlockPos> found = new ArrayList<>();
+		for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx++) {
+			for (int dz = -SEARCH_RADIUS; dz <= SEARCH_RADIUS; dz++) {
+				for (int dy = -1; dy <= 1; dy++) {
 					BlockPos pos = center.add(dx, dy, dz);
-					BlockState state = world.getBlockState(pos);
-					if (!state.isOf(Blocks.RESPAWN_ANCHOR)) {
+					if (!world.getBlockState(pos).isOf(Blocks.RESPAWN_ANCHOR)) {
 						continue;
 					}
-					int charges = state.get(RespawnAnchorBlock.CHARGES);
 					double distanceSq = player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
 					if (distanceSq > 36.0) {
 						continue;
 					}
-					if (charges == 0 && charge.getValue()) {
-						Hand glowstone = CombatHelper.handHolding(player, Items.GLOWSTONE, true);
-						if (glowstone != null) {
-							BlockHitResult hit = new BlockHitResult(
-									new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5),
-									Direction.UP, pos, false);
-							if (client.interactionManager.interactBlock(player, glowstone, hit).isAccepted()) {
-								player.swingHand(glowstone);
-								nextActionNanos = now + delayNanos();
-							}
-							return;
-						}
-					} else if (charges > 0 && detonate.getValue()) {
-						double safe = safeDistance.getValue();
-						if (distanceSq < safe * safe) {
-							continue;
-						}
-						Hand hand = CombatHelper.handNotHolding(player, Items.GLOWSTONE);
-						if (hand == null) {
-							continue;
-						}
-						BlockHitResult hit = new BlockHitResult(
-								new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5),
-								Direction.UP, pos, false);
-						if (client.interactionManager.interactBlock(player, hand, hit).isAccepted()) {
-							player.swingHand(hand);
-							nextActionNanos = now + delayNanos();
-						}
-						return;
-					}
+					found.add(pos);
 				}
 			}
 		}
+		found.sort(Comparator.comparingDouble(pos -> pos.getSquaredDistance(target.getBlockPos())));
+		return found;
 	}
 
 	private long delayNanos() {
