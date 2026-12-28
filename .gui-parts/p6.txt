@@ -1,0 +1,341 @@
+	private void record(int x, int y, int w, int h, Action action, Object data) {
+		if (!hitsEnabled || w <= 0 || h <= 0) {
+			return;
+		}
+		hits.add(new Hit(x, y, w, h, action, data));
+	}
+
+	private void recordClipped(int x, int y, int w, int h, int clipX1, int clipY1, int clipX2, int clipY2,
+			Action action, Object data) {
+		if (!hitsEnabled) {
+			return;
+		}
+		int x1 = Math.max(x, clipX1);
+		int y1 = Math.max(y, clipY1);
+		int x2 = Math.min(x + w, clipX2);
+		int y2 = Math.min(y + h, clipY2);
+		if (x2 > x1 && y2 > y1) {
+			hits.add(new Hit(x1, y1, x2 - x1, y2 - y1, action, data));
+		}
+	}
+
+	private void recordDetailHit(int x, int y, int w, int h, Action action, Object data) {
+		recordClipped(x, y, w, h, detailX + 2, detailViewY, detailX + detailW - 2, detailViewY + detailViewH, action, data);
+	}
+
+	@Override
+	public boolean mouseClicked(Click click, boolean doubled) {
+		if (closing || openAnim < 0.995F) {
+			return true;
+		}
+		if (captureModule != null || captureGuiKey) {
+			captureModule = null;
+			captureGuiKey = false;
+			return true;
+		}
+		if (click.button() != 0) {
+			return true;
+		}
+		clearTextFocus();
+		stopStringEdit();
+		dragWidget = null;
+		dragSliderKind = 0;
+		dragNumberSetting = null;
+
+		double mouseX = click.x();
+		double mouseY = click.y();
+		for (int i = hits.size() - 1; i >= 0; i--) {
+			Hit hit = hits.get(i);
+			if (hit.contains(mouseX, mouseY)) {
+				handleHit(hit, mouseX, mouseY);
+				return true;
+			}
+		}
+		return true;
+	}
+
+	private void handleHit(Hit hit, double mouseX, double mouseY) {
+		switch (hit.action()) {
+			case NAV_CATEGORY -> selectCategory((Category) hit.data());
+			case NAV_PAGE -> selectPage((Page) hit.data());
+			case SEARCH_FOCUS -> searchFocused = true;
+			case SEARCH_CLEAR -> {
+				searchQuery = "";
+				searchFocused = true;
+				resetCenterScroll();
+				selectedModule = null;
+			}
+			case SELECT_MODULE -> {
+				selectedModule = (Module) hit.data();
+				detailTargetScroll = 0.0;
+				detailScroll = 0.0;
+			}
+			case TOGGLE_MODULE -> ((Module) hit.data()).toggle();
+			case CLOSE_DETAIL -> selectedModule = null;
+			case KEYBIND -> {
+				Module module = (Module) hit.data();
+				captureGuiKey = false;
+				captureModule = captureModule == module ? null : module;
+			}
+			case GUI_KEYBIND -> {
+				captureModule = null;
+				captureGuiKey = !captureGuiKey;
+			}
+			case RESET_MODULE -> ((Module) hit.data()).resetSettings();
+			case SETTING_BOOL -> ((BoolSetting) hit.data()).toggle();
+			case MODE_PREV -> ((ModeSetting) hit.data()).cycle(-1);
+			case MODE_NEXT -> ((ModeSetting) hit.data()).cycle(1);
+			case SETTING_STRING -> editSetting = (StringSetting) hit.data();
+			case SLIDER_START -> beginSlider(hit, mouseX);
+			case HUD_MOVE -> {
+				dragWidget = (HudWidget) hit.data();
+				dragOffsetX = mouseX - hit.x();
+				dragOffsetY = mouseY - hit.y();
+			}
+			case HUD_TOGGLE -> {
+				HudWidget widget = (HudWidget) hit.data();
+				widget.setEnabled(!widget.isEnabled());
+			}
+			case HUD_RESET -> hudManager.resetAll();
+			case THEME_SELECT -> applyTheme((GuiTheme.Theme) hit.data());
+			case TOGGLE_QUICK, CLIENT_TOGGLE -> toggleClientSetting((ToggleKey) hit.data());
+			case SOUND_PRESET_PREV -> cycleSoundPreset(-1);
+			case SOUND_PRESET_NEXT -> cycleSoundPreset(1);
+			case PROFILE_FOCUS -> profileFocused = true;
+			case PROFILE_SAVE -> saveProfileFromInput();
+			case PROFILE_LOAD -> loadProfile((String) hit.data());
+			case PROFILE_DELETE -> deleteProfile((String) hit.data());
+			case FRIEND_FOCUS -> friendFocused = true;
+			case FRIEND_ADD -> addFriendFromInput();
+			case FRIEND_REMOVE -> {
+				if (friendManager.remove((String) hit.data())) {
+					setFriendStatus("Removed from friends.", false);
+				}
+			}
+			default -> {
+			}
+		}
+	}
+
+	private void beginSlider(Hit hit, double mouseX) {
+		if (hit.data() == VOLUME_SLIDER) {
+			dragSliderKind = 2;
+			dragSliderX1 = hit.x();
+			dragSliderW = hit.w();
+			applyVolume(mouseX);
+		} else if (hit.data() instanceof NumberSetting number) {
+			dragSliderKind = 1;
+			dragNumberSetting = number;
+			dragSliderX1 = hit.x();
+			dragSliderW = hit.w();
+			number.setFromFraction((mouseX - hit.x()) / (double) hit.w());
+		}
+	}
+
+	private void applyVolume(double mouseX) {
+		if (dragSliderW <= 0.0) {
+			return;
+		}
+		double fraction = (mouseX - dragSliderX1) / dragSliderW;
+		clientSettings.setSoundVolume(Math.round(Math.max(0.0, Math.min(1.0, fraction)) * 100.0));
+	}
+
+	@Override
+	public boolean mouseReleased(Click click) {
+		dragWidget = null;
+		dragSliderKind = 0;
+		dragNumberSetting = null;
+		return super.mouseReleased(click);
+	}
+
+	@Override
+	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+		if (closing || openAnim < 0.995F) {
+			return true;
+		}
+		double mouseX = click.x();
+		double mouseY = click.y();
+		if (dragWidget != null) {
+			TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+			String label = HudManager.labelFor(dragWidget.getKind(), MinecraftClient.getInstance());
+			int ww = HudManager.widgetWidth(tr, label);
+			int wh = HudManager.widgetHeight(tr);
+			double availW = Math.max(1, previewW - ww);
+			double availH = Math.max(1, previewH - wh);
+			dragWidget.setX((mouseX - dragOffsetX - previewX) / availW);
+			dragWidget.setY((mouseY - dragOffsetY - previewY) / availH);
+			return true;
+		}
+		if (dragSliderKind == 1 && dragNumberSetting != null && dragSliderW > 0.0) {
+			dragNumberSetting.setFromFraction((mouseX - dragSliderX1) / dragSliderW);
+			return true;
+		}
+		if (dragSliderKind == 2 && dragSliderW > 0.0) {
+			applyVolume(mouseX);
+			return true;
+		}
+		return super.mouseDragged(click, offsetX, offsetY);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		if (closing || openAnim < 0.995F) {
+			return true;
+		}
+		if (GuiTheme.inside(mouseX, mouseY, centerX, panelY, centerW, panelH)) {
+			targetScroll = Math.max(0.0, Math.min(scrollMax, targetScroll - verticalAmount * 30.0));
+			return true;
+		}
+		if (GuiTheme.inside(mouseX, mouseY, detailX, panelY, detailW, panelH)) {
+			detailTargetScroll = Math.max(0.0, Math.min(detailMaxScroll, detailTargetScroll - verticalAmount * 24.0));
+			return true;
+		}
+		return false;
+	}
+
+	// ------------------------------------------------------------------ keyboard
+
+	@Override
+	public boolean keyPressed(KeyInput input) {
+		if (closing) {
+			return true;
+		}
+		int key = input.key();
+		if (captureGuiKey) {
+			if (!input.isEscape()) {
+				if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
+					keybindManager.getGuiKey().setKey(KeybindManager.DEFAULT_GUI_KEY);
+				} else {
+					keybindManager.getGuiKey().setKey(key);
+				}
+			}
+			captureGuiKey = false;
+			return true;
+		}
+		if (captureModule != null) {
+			boolean clear = input.isEscape() || key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE;
+			captureModule.getKeybind().setKey(clear ? Keybind.NONE : key);
+			captureModule = null;
+			return true;
+		}
+		if (editSetting != null) {
+			if (input.isEscape() || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				stopStringEdit();
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				editSetting.set(dropLast(editSetting.getValue()));
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_DELETE) {
+				editSetting.set("");
+				return true;
+			}
+			return true;
+		}
+		if (hasTextFocus()) {
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				if (profileFocused) {
+					saveProfileFromInput();
+				} else if (friendFocused) {
+					addFriendFromInput();
+				} else {
+					searchFocused = false;
+				}
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				if (searchFocused) {
+					searchQuery = dropLast(searchQuery);
+					resetCenterScroll();
+				} else if (profileFocused) {
+					profileName = dropLast(profileName);
+				} else {
+					friendName = dropLast(friendName);
+				}
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_DELETE) {
+				if (searchFocused) {
+					searchQuery = "";
+					resetCenterScroll();
+				} else if (profileFocused) {
+					profileName = "";
+				} else {
+					friendName = "";
+				}
+				return true;
+			}
+			if (input.isEscape()) {
+				if (searchFocused && !searchQuery.isEmpty()) {
+					searchQuery = "";
+					resetCenterScroll();
+				} else {
+					clearTextFocus();
+				}
+				return true;
+			}
+			return true;
+		}
+		if (input.isEscape()) {
+			beginClose();
+			return true;
+		}
+		return super.keyPressed(input);
+	}
+
+	@Override
+	public boolean charTyped(CharInput input) {
+		if (closing || captureModule != null || captureGuiKey) {
+			return true;
+		}
+		if (!input.isValidChar()) {
+			return super.charTyped(input);
+		}
+		int codepoint = input.codepoint();
+		if (codepoint == 167) {
+			return true;
+		}
+		String addition = new String(Character.toChars(codepoint));
+		if (editSetting != null) {
+			if (!Character.isISOControl(codepoint)) {
+				String current = editSetting.getValue();
+				if (current.length() + addition.length() <= editSetting.getMaxLength()) {
+					editSetting.set(current + addition);
+				}
+			}
+			return true;
+		}
+		if (searchFocused) {
+			if (!Character.isISOControl(codepoint) && searchQuery.length() + addition.length() <= 40) {
+				searchQuery += addition;
+				resetCenterScroll();
+			}
+			return true;
+		}
+		if (profileFocused) {
+			if (isProfileChar(codepoint) && profileName.length() < 24) {
+				profileName += addition;
+			}
+			return true;
+		}
+		if (friendFocused) {
+			if ((Character.isLetterOrDigit(codepoint) || codepoint == '_') && friendName.length() < 16) {
+				friendName += addition;
+			}
+			return true;
+		}
+		return super.charTyped(input);
+	}
+
+	private static boolean isProfileChar(int codepoint) {
+		return Character.isLetterOrDigit(codepoint) || codepoint == ' ' || codepoint == '_' || codepoint == '-';
+	}
+
+	private static String dropLast(String value) {
+		if (value == null || value.isEmpty()) {
+			return "";
+		}
+		return value.substring(0, value.offsetByCodePoints(value.length(), -1));
+	}
+
