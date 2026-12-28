@@ -1,0 +1,263 @@
+	private void renderModuleCard(DrawContext context, TextRenderer tr, Module module, int x, int y, int width, int height,
+			int mouseX, int mouseY, float dt, float alpha) {
+		boolean selected = module == selectedModule;
+		boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, x, y, width, height);
+		int bg = selected ? GuiTheme.CARD_HOVER : GuiTheme.lerp(GuiTheme.CARD_BG, GuiTheme.CARD_HOVER, hovered ? 0.5F : 0.0F);
+		int border = selected ? GuiTheme.lerp(GuiTheme.BORDER, GuiTheme.ACCENT, 0.7F) : GuiTheme.BORDER;
+		GuiTheme.roundedBox(context, x, y, width, height, 8, GuiTheme.alpha(bg, alpha * 0.96F), GuiTheme.alpha(border, alpha));
+
+		int toggleW = width >= 150 ? 28 : 24;
+		int toggleH = 14;
+		int tx = x + width - 10 - toggleW;
+		int ty = y + (height - toggleH) / 2;
+		boolean showStar = width >= 150;
+		int starX = tx - 6 - 8;
+		int rightEdge = showStar ? starX - 6 : tx - 6;
+		int textMax = rightEdge - (x + 12);
+		if (textMax > 8) {
+			context.drawText(tr, trim(tr, module.getName(), textMax), x + 12, y + 9, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+			context.drawText(tr, trim(tr, module.getDescription(), textMax), x + 12, y + 25,
+					GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+		}
+		if (showStar) {
+			UiIcons.draw(context, UiIcons.Icon.STAR, starX, y + (height - 8) / 2,
+					GuiTheme.alpha(selected ? GuiTheme.ACCENT : GuiTheme.TEXT_MUTED, alpha));
+		}
+		float anim = toggleAnims.getOrDefault(module, module.isEnabled() ? 1.0F : 0.0F);
+		anim = GuiTheme.approach(anim, module.isEnabled() ? 1.0F : 0.0F, dt, 14.0F);
+		if (Math.abs(anim - (module.isEnabled() ? 1.0F : 0.0F)) < 0.004F) {
+			anim = module.isEnabled() ? 1.0F : 0.0F;
+		}
+		toggleAnims.put(module, anim);
+		GuiTheme.drawSwitch(context, tx, ty, toggleW, toggleH, anim, alpha);
+
+		recordClipped(x, y, width, height, listX, listY, listX + listW, listY + listH, Action.SELECT_MODULE, module);
+		recordClipped(tx - 3, ty - 4, toggleW + 6, toggleH + 8, listX, listY, listX + listW, listY + listH,
+				Action.TOGGLE_MODULE, module);
+	}
+
+	private void drawEmptyState(DrawContext context, TextRenderer tr, String title, String hint, int top, float alpha) {
+		int cx = centerX + centerW / 2;
+		context.drawText(tr, title, cx - tr.getWidth(title) / 2, top + 10, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+		String shownHint = trim(tr, hint, Math.max(20, listW - 12));
+		context.drawText(tr, shownHint, cx - tr.getWidth(shownHint) / 2, top + 24, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+	}
+
+	// ------------------------------------------------------------------ HUD editor page
+
+	private void renderEditorCenter(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float alpha) {
+		drawPageHeader(context, tr, "HUD Editor", "Drag widgets in the preview. Positions save automatically.", alpha);
+		previewX = listX;
+		previewY = listY;
+		previewW = listW;
+		previewH = listH;
+		scrollMax = 0;
+		targetScroll = 0;
+		scroll = 0;
+		GuiTheme.roundedBox(context, previewX, previewY, previewW, previewH, 8,
+				GuiTheme.alpha(GuiTheme.PREVIEW_BG, alpha * 0.95F), GuiTheme.alpha(GuiTheme.BORDER, alpha));
+
+		context.enableScissor(previewX + 1, previewY + 1, previewX + previewW - 1, previewY + previewH - 1);
+		for (int gx = previewX + 24; gx < previewX + previewW; gx += 24) {
+			GuiTheme.fill(context, gx, previewY + 2, 1, previewH - 4, GuiTheme.alpha(GuiTheme.DIVIDER, alpha * 0.35F));
+		}
+		for (int gy = previewY + 24; gy < previewY + previewH; gy += 24) {
+			GuiTheme.fill(context, previewX + 2, gy, previewW - 4, 1, GuiTheme.alpha(GuiTheme.DIVIDER, alpha * 0.35F));
+		}
+		for (HudWidget widget : hudManager.getWidgets()) {
+			String label = HudManager.labelFor(widget.getKind(), MinecraftClient.getInstance());
+			int ww = HudManager.widgetWidth(tr, label);
+			int wh = HudManager.widgetHeight(tr);
+			int px = previewX + HudManager.xFor(widget, ww, previewW);
+			int py = previewY + HudManager.yFor(widget, wh, previewH);
+			float wa = widget.isEnabled() ? alpha : alpha * 0.4F;
+			HudManager.drawWidget(context, tr, widget, label, px, py, wa);
+			boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, px, py, ww, wh);
+			if (hovered) {
+				GuiTheme.outline(context, px - 1, py - 1, ww + 2, wh + 2, GuiTheme.alpha(GuiTheme.ACCENT, alpha * 0.8F));
+			}
+			recordClipped(px, py, ww, wh, previewX, previewY, previewX + previewW, previewY + previewH,
+					Action.HUD_MOVE, widget);
+		}
+		context.disableScissor();
+	}
+
+	// ------------------------------------------------------------------ config profiles page
+
+	private void renderConfigsCenter(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float dt, float alpha) {
+		drawPageHeader(context, tr, "Saved Profiles", "Load or delete a profile. Create one on the right.", alpha);
+		List<String> profiles = profileManager.list();
+		int rowH = 34;
+		int rowGap = 6;
+		double contentHeight = profiles.isEmpty() ? 0 : profiles.size() * (rowH + rowGap) - rowGap;
+		updateCenterScroll(contentHeight, listH, dt);
+		if (profiles.isEmpty()) {
+			drawEmptyState(context, tr, "No profiles yet", "Type a name on the right and save your first profile.", listY, alpha);
+			return;
+		}
+		context.enableScissor(listX, listY, listX + listW, listY + listH);
+		for (int i = 0; i < profiles.size(); i++) {
+			String name = profiles.get(i);
+			int y = listY + i * (rowH + rowGap) - (int) Math.round(scroll);
+			if (y + rowH < listY || y > listY + listH) {
+				continue;
+			}
+			boolean active = name.equals(profileManager.getActiveProfile());
+			boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, listX, y, listW, rowH);
+			int bg = active ? GuiTheme.CARD_HOVER : GuiTheme.lerp(GuiTheme.CARD_BG, GuiTheme.CARD_HOVER, hovered ? 0.35F : 0.0F);
+			GuiTheme.roundedBox(context, listX, y, listW, rowH, 8, GuiTheme.alpha(bg, alpha * 0.96F),
+					GuiTheme.alpha(active ? GuiTheme.lerp(GuiTheme.BORDER, GuiTheme.ACCENT, 0.7F) : GuiTheme.BORDER, alpha));
+			int btnH = 20;
+			int btnY = y + (rowH - btnH) / 2;
+			int deleteW = listW < 240 ? 44 : 50;
+			int loadW = 40;
+			int deleteX = listX + listW - 10 - deleteW;
+			int loadX = deleteX - 6 - loadW;
+			int nameMax = loadX - 8 - (listX + 12);
+			context.drawText(tr, trim(tr, name, nameMax), listX + 12, y + (rowH - tr.fontHeight) / 2,
+					GuiTheme.alpha(active ? GuiTheme.ACCENT : GuiTheme.TEXT, alpha), false);
+			boolean loadHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, loadX, btnY, loadW, btnH);
+			boolean deleteHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, deleteX, btnY, deleteW, btnH);
+			drawSmallButton(context, tr, "Load", loadX, btnY, loadW, btnH, loadHover, false, alpha);
+			drawSmallButton(context, tr, "Delete", deleteX, btnY, deleteW, btnH, deleteHover, true, alpha);
+			recordClipped(loadX, btnY, loadW, btnH, listX, listY, listX + listW, listY + listH, Action.PROFILE_LOAD, name);
+			recordClipped(deleteX, btnY, deleteW, btnH, listX, listY, listX + listW, listY + listH, Action.PROFILE_DELETE, name);
+		}
+		context.disableScissor();
+		drawScrollbar(context, alpha);
+	}
+
+	// ------------------------------------------------------------------ friend manager page
+
+	private void renderFriendsCenter(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float dt, float alpha) {
+		drawPageHeader(context, tr, "Friends", "Use Player ESP Friend Filter to show, hide or isolate friends.", alpha);
+		List<String> friends = friendManager.getFriends();
+		int rowH = 32;
+		int rowGap = 6;
+		double contentHeight = friends.isEmpty() ? 0 : friends.size() * (rowH + rowGap) - rowGap;
+		updateCenterScroll(contentHeight, listH, dt);
+		if (friends.isEmpty()) {
+			drawEmptyState(context, tr, "No friends yet", "Add a player name on the right.", listY, alpha);
+			return;
+		}
+		context.enableScissor(listX, listY, listX + listW, listY + listH);
+		for (int i = 0; i < friends.size(); i++) {
+			String name = friends.get(i);
+			int y = listY + i * (rowH + rowGap) - (int) Math.round(scroll);
+			if (y + rowH < listY || y > listY + listH) {
+				continue;
+			}
+			boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, listX, y, listW, rowH);
+			int bg = GuiTheme.lerp(GuiTheme.CARD_BG, GuiTheme.CARD_HOVER, hovered ? 0.35F : 0.0F);
+			GuiTheme.roundedBox(context, listX, y, listW, rowH, 8, GuiTheme.alpha(bg, alpha * 0.96F), GuiTheme.alpha(GuiTheme.BORDER, alpha));
+			int btnH = 20;
+			int btnY = y + (rowH - btnH) / 2;
+			int removeW = 52;
+			int removeX = listX + listW - 10 - removeW;
+			int nameMax = removeX - 8 - (listX + 12);
+			GuiTheme.roundedFill(context, listX + 12, y + (rowH - 4) / 2, 4, 4, 2, GuiTheme.alpha(GuiTheme.ONLINE, alpha));
+			context.drawText(tr, trim(tr, name, nameMax - 9), listX + 21, y + (rowH - tr.fontHeight) / 2,
+					GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+			boolean removeHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, removeX, btnY, removeW, btnH);
+			drawSmallButton(context, tr, "Remove", removeX, btnY, removeW, btnH, removeHover, true, alpha);
+			recordClipped(removeX, btnY, removeW, btnH, listX, listY, listX + listW, listY + listH, Action.FRIEND_REMOVE, name);
+		}
+		context.disableScissor();
+		drawScrollbar(context, alpha);
+	}
+
+	// ------------------------------------------------------------------ theme selector page
+
+	private void renderSettingsCenter(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float dt, float alpha) {
+		drawPageHeader(context, tr, "Theme Selector", "Choose a palette. It applies at once.", alpha);
+		GuiTheme.Theme[] themes = GuiTheme.Theme.values();
+		int cols = listW >= 360 ? themes.length : 1;
+		int gap = 8;
+		int cardW = (listW - gap * (cols - 1)) / cols;
+		int cardH = 96;
+		int rows = (themes.length + cols - 1) / cols;
+		int extra = 49;
+		double contentHeight = rows * (cardH + gap) + extra;
+		updateCenterScroll(contentHeight, listH, dt);
+
+		context.enableScissor(listX, listY, listX + listW, listY + listH);
+		for (int i = 0; i < themes.length; i++) {
+			GuiTheme.Theme theme = themes[i];
+			int col = i % cols;
+			int row = i / cols;
+			int x = listX + col * (cardW + gap);
+			int y = listY + row * (cardH + gap) - (int) Math.round(scroll);
+			boolean selected = GuiTheme.getTheme() == theme;
+			boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, x, y, cardW, cardH);
+			int bg = selected ? GuiTheme.CARD_HOVER : GuiTheme.lerp(GuiTheme.CARD_BG, GuiTheme.CARD_HOVER, hovered ? 0.4F : 0.0F);
+			GuiTheme.roundedBox(context, x, y, cardW, cardH, 8, GuiTheme.alpha(bg, alpha * 0.96F),
+					GuiTheme.alpha(selected ? GuiTheme.ACCENT : GuiTheme.BORDER, alpha));
+			context.drawText(tr, theme.getDisplayName(), x + 10, y + 9, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+			if (selected) {
+				String active = "Active";
+				context.drawText(tr, active, x + cardW - 10 - tr.getWidth(active), y + 9, GuiTheme.alpha(GuiTheme.ACCENT, alpha), false);
+			}
+			GuiTheme.Palette p = theme.getPalette();
+			int px = x + 10;
+			int py = y + 26;
+			int pw = cardW - 20;
+			int ph = 42;
+			if (pw > 8 && ph > 8) {
+				GuiTheme.roundedBox(context, px, py, pw, ph, 6, GuiTheme.alpha(p.windowBg(), alpha),
+						GuiTheme.alpha(p.border(), alpha));
+				int stripW = Math.max(12, pw / 5);
+				GuiTheme.fill(context, px + 3, py + 3, stripW, ph - 6, GuiTheme.alpha(p.sidebarBg(), alpha));
+				int barX = px + stripW + 6;
+				int barW = Math.max(8, pw - stripW - 14);
+				GuiTheme.roundedFill(context, barX, py + 7, barW, 9, 2, GuiTheme.alpha(p.cardBg(), alpha));
+				GuiTheme.roundedFill(context, barX, py + 20, Math.max(6, barW * 3 / 5), 9, 2, GuiTheme.alpha(p.cardHover(), alpha));
+				GuiTheme.roundedFill(context, px + pw - 22, py + 9, 14, 7, 3, GuiTheme.alpha(p.trackOn(), alpha));
+				GuiTheme.roundedFill(context, px + pw - 14, py + 10, 5, 5, 2, GuiTheme.alpha(p.knobOn(), alpha));
+				GuiTheme.roundedFill(context, px + 5, py + ph - 9, 12, 3, 1, GuiTheme.alpha(p.accent(), alpha));
+			}
+			context.drawText(tr, trim(tr, theme.getDescription(), cardW - 20), x + 10, y + 76,
+					GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+			recordClipped(x, y, cardW, cardH, listX, listY, listX + listW, listY + listH, Action.THEME_SELECT, theme);
+		}
+
+		int ny = listY + rows * (cardH + gap) - (int) Math.round(scroll) + 2;
+		context.drawText(tr, "NOTIFICATION PREVIEW", listX, ny, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha * 0.85F), false);
+		int cardTop = ny + 15;
+		GuiTheme.roundedBox(context, listX, cardTop, listW, 32, 8, GuiTheme.alpha(GuiTheme.CARD_BG, alpha * 0.96F),
+				GuiTheme.alpha(GuiTheme.BORDER, alpha));
+		int textY = cardTop + (32 - tr.fontHeight) / 2;
+		if (clientSettings.isNotificationsEnabled()) {
+			context.enableScissor(listX + 1, cardTop, listX + listW - 1, cardTop + 32);
+			int tx = listX + 12;
+			String prefix = "[" + GhostClient.MOD_NAME + "]";
+			String on = " Turned on ";
+			String module = "Triggerbot";
+			context.drawText(tr, prefix, tx, textY, GuiTheme.alpha(Notifier.PREFIX_COLOR, alpha), false);
+			tx += tr.getWidth(prefix);
+			context.drawText(tr, on, tx, textY, GuiTheme.alpha(Notifier.ON_COLOR, alpha), false);
+			tx += tr.getWidth(on);
+			context.drawText(tr, module, tx, textY, GuiTheme.alpha(Notifier.MODULE_NAME_COLOR, alpha), false);
+			context.disableScissor();
+		} else {
+			context.drawText(tr, trim(tr, "Notifications are off. Turn them on in Settings.", listW - 24), listX + 12, textY,
+					GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+		}
+		context.disableScissor();
+		drawScrollbar(context, alpha);
+	}
+
+	// ------------------------------------------------------------------ detail panel
+
+	private String detailHeading() {
+		if (page == Page.CATEGORY) {
+			return selectedModule == null ? "Module Details" : selectedModule.getName();
+		}
+		return switch (page) {
+			case EDITOR -> "HUD Editor";
+			case CONFIGS -> "Config Profiles";
+			case FRIENDS -> "Friend Manager";
+			case SETTINGS -> "Settings";
+			default -> "Details";
+		};
+	}
+
