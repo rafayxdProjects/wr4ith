@@ -40,6 +40,11 @@ public final class AutoTotemModule extends Module {
 	}
 
 	@Override
+	public void onWorldChange(net.minecraft.client.world.ClientWorld world) {
+		cooldown = 0;
+	}
+
+	@Override
 	public void onTick(MinecraftClient client) {
 		if (cooldown > 0) {
 			cooldown--;
@@ -56,6 +61,10 @@ public final class AutoTotemModule extends Module {
 			return;
 		}
 		if (onlyWhenLow.getValue() && player.getHealth() + player.getAbsorptionAmount() > threshold.getValue()) {
+			return;
+		}
+		// Do not swap the offhand while the player is using the offhand item (for example eating).
+		if (player.isUsingItem() && player.getActiveHand() == net.minecraft.util.Hand.OFF_HAND) {
 			return;
 		}
 		PlayerInventory inventory = player.getInventory();

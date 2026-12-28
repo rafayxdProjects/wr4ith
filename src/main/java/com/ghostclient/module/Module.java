@@ -1,5 +1,6 @@
 package com.ghostclient.module;
 
+import com.ghostclient.GhostClient;
 import com.ghostclient.event.AttackEvent;
 import com.ghostclient.event.ChatMessageEvent;
 import com.ghostclient.event.Render2DEvent;
@@ -93,6 +94,13 @@ public abstract class Module {
 	public void setEnabled(boolean enabled) {
 		if (this.enabled == enabled) {
 			return;
+		}
+		if (enabled) {
+			// Combat modules must never run conflicting actions at the same time.
+			GhostClient ghost = GhostClient.get();
+			if (ghost != null && ghost.getCombatManager() != null) {
+				ghost.getCombatManager().disableConflicts(this);
+			}
 		}
 		this.enabled = enabled;
 		if (enabled) {

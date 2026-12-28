@@ -1,5 +1,6 @@
 package com.ghostclient;
 
+import com.ghostclient.combat.CombatManager;
 import com.ghostclient.config.ClientSettings;
 import com.ghostclient.config.ConfigManager;
 import com.ghostclient.config.ProfileManager;
@@ -20,11 +21,12 @@ import net.minecraft.client.world.ClientWorld;
 public final class GhostClient implements ClientModInitializer {
 	public static final String MOD_ID = "ghostclient";
 	public static final String MOD_NAME = "WR4ITH";
-	public static final String MOD_VERSION = "1.3";
+	public static final String MOD_VERSION = "1.4";
 
 	private static GhostClient instance;
 
 	private final EventBus eventBus = new EventBus();
+	private CombatManager combatManager;
 	private ClientSettings clientSettings;
 	private HudManager hudManager;
 	private FriendManager friendManager;
@@ -40,6 +42,9 @@ public final class GhostClient implements ClientModInitializer {
 		clientSettings = new ClientSettings();
 		hudManager = new HudManager();
 		friendManager = new FriendManager();
+		// The combat system runs before the modules so every module sees the same target this tick.
+		combatManager = new CombatManager();
+		eventBus.subscribe(TickEvent.class, combatManager::onTick);
 		moduleManager = new ModuleManager(eventBus);
 		keybindManager = new KeybindManager(moduleManager);
 		configManager = new ConfigManager(moduleManager, keybindManager, clientSettings, friendManager, hudManager);
@@ -75,6 +80,10 @@ public final class GhostClient implements ClientModInitializer {
 
 	public EventBus getEventBus() {
 		return eventBus;
+	}
+
+	public CombatManager getCombatManager() {
+		return combatManager;
 	}
 
 	public ModuleManager getModuleManager() {
