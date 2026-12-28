@@ -1,5 +1,7 @@
 package com.ghostclient.module.combat;
 
+import com.ghostclient.GhostClient;
+import com.ghostclient.combat.CombatManager;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
@@ -9,12 +11,8 @@ import com.ghostclient.setting.NumberSetting;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Hand;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
@@ -101,28 +99,11 @@ public final class KillAuraModule extends Module {
 	}
 
 	private LivingEntity findTarget(ClientPlayerEntity player, ClientWorld world) {
-		double maxRange = range.getValue();
-		Vec3d eye = player.getEyePos();
-		LivingEntity best = null;
-		double bestDistance = maxRange;
-
-		for (Entity entity : world.getEntities()) {
-			if (!(entity instanceof LivingEntity living) || living == player) {
-				continue;
-			}
-			if (living instanceof ArmorStandEntity || !living.isAlive() || living.isRemoved() || living.isSpectator()) {
-				continue;
-			}
-			if (playersOnly.getValue() && !(living instanceof PlayerEntity)) {
-				continue;
-			}
-			double distance = distanceToBox(eye, living.getBoundingBox());
-			if (distance <= bestDistance) {
-				bestDistance = distance;
-				best = living;
-			}
+		CombatManager combat = GhostClient.get() == null ? null : GhostClient.get().getCombatManager();
+		if (combat != null) {
+			return combat.getTargetFor(this, player, world, range.getValue(), playersOnly.getValue());
 		}
-		return best;
+		return CombatHelper.findTarget(player, world, range.getValue(), playersOnly.getValue());
 	}
 
 	private void applyRotation(ClientPlayerEntity player, LivingEntity target, boolean snap) {
@@ -166,12 +147,5 @@ public final class KillAuraModule extends Module {
 		double lookZ = Math.cos(yaw) * Math.cos(pitch);
 		double dot = (dx * lookX + dy * lookY + dz * lookZ) / length;
 		return dot >= 0.99;
-	}
-
-	private static double distanceToBox(Vec3d point, Box box) {
-		double dx = Math.max(Math.max(box.minX - point.x, 0.0), point.x - box.maxX);
-		double dy = Math.max(Math.max(box.minY - point.y, 0.0), point.y - box.maxY);
-		double dz = Math.max(Math.max(box.minZ - point.z, 0.0), point.z - box.maxZ);
-		return Math.sqrt(dx * dx + dy * dy + dz * dz);
 	}
 }
