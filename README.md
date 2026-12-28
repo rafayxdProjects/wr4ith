@@ -19,14 +19,15 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 | Version | Minecraft | Mod loader | Jar name | Summary |
 | --- | --- | --- | --- | --- |
-| [1.3](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.3) | 1.21.11 | Fabric | `wr4ith-1.3.jar` | ESP expansion, combat expansion, Combat Suite, HUD switch. Latest. |
+| [1.4](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.4) | 1.21.11 | Fabric | `wr4ith-1.4.jar` | Serious combat update: combat intelligence, combat profiles, 11 new combat and ESP modules. Latest. |
+| [1.3](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.3) | 1.21.11 | Fabric | `wr4ith-1.3.jar` | ESP expansion, combat expansion, Combat Suite, HUD switch. |
 | [1.2](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.2) | 1.21.11 | Fabric | `wr4ith-1.2.jar` | Search, config profiles, HUD editor, toggle sounds, friends, themes. |
 | [1.1](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.1) | 1.21.11 | Fabric | `wr4ith-1.1.jar` | Renamed to WR4ITH, `[WR4ITH]` notifications, fixes. |
 | [1.0.0](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.0.0) | 1.21.11 | Fabric | `ghostclient-1.0.0.jar` | First release. |
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 Download the newest jar from the [latest release](https://github.com/rafayxdProjects/wr4ith/releases/latest).
-The source code in this repository is version 1.3.
+The source code in this repository is version 1.4.
 
 ## Build
 
@@ -36,7 +37,7 @@ Requirements: **JDK 21** and an internet connection for the first build.
 ./gradlew build
 ```
 
-The mod jar is written to `build/libs/wr4ith-1.3.jar` (ignore the `-sources` jar).
+The mod jar is written to `build/libs/wr4ith-1.4.jar` (ignore the `-sources` jar).
 On Windows use `gradlew.bat build`.
 
 To try it in a development client:
@@ -48,7 +49,7 @@ To try it in a development client:
 ### Install
 
 1. Install Fabric Loader 0.18 or newer for Minecraft 1.21.11.
-2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.3.jar` in `.minecraft/mods`.
+2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.4.jar` in `.minecraft/mods`.
 3. Start the game.
 
 ## Usage
@@ -90,6 +91,29 @@ and out when GUI Animations are on. The window has three panels:
 | Friend Manager | Friends page | Add or remove player names. Player ESP has a **Friend Filter** setting: All, Hide Friends, Only Friends. |
 | Theme Selector | Settings page | Three themes: Dark, Charcoal and Midnight. |
 
+## Added in 1.4 — Serious Combat Update
+
+| Feature | Where | Details |
+| --- | --- | --- |
+| Combat Intelligence | Core (`combat` package) | Detects nearby entities each tick, scores them and shares one combat target between modules. One action per tick, so modules never conflict. |
+| Combat Targeting | Combat | Priority (Distance / Lowest Health / Lowest Armor), Target Range, Players Only, Switch Delay (ms). Stable switching. |
+| Combat Profiles | Combat > Combat Suite | Profiles: **Crystal PvP**, **Anchor PvP**, **Sword PvP**, **Defensive**, **Custom**. Applies compatible modules, skips conflicts, restores earlier states. Profile changes apply at once. |
+| Conflict guard | Core | Conflicting modules turn each other off: Triggerbot / Kill Aura; Auto Crystal / Auto Anchor / Bed Aura; Surround / Self Trap / Burrow / Anti Surround. |
+| Anchor ESP | Render | Highlights Respawn Anchors with charges. Settings: Range, Color, Style, Show Charges, Show Labels. |
+| Hole ESP | Render | Finds safe holes with a solid or blast resistant floor and walls. Settings: Range, Color, Style, Walls, Floor, Show Labels. |
+| Bed Aura | Combat | Places and explodes beds near the target in the Nether or End. Settings: Target Range, Players Only, Delay (ms), Min Self Distance. |
+| Surround | Combat | Places blocks around your feet and head. Settings: Block (Obsidian / Crying Obsidian / Ender Chest), Head Ring, Delay (ms). |
+| Self Trap | Combat | Surround plus a ceiling above your head. Settings: Block, Ceiling, Delay (ms). |
+| Auto Trap | Combat | Traps the combat target with blocks around its feet, head and top. Settings: Target Range, Players Only, Block, Trap Top, Delay (ms). |
+| Burrow | Combat | Places a block at your feet while standing on a solid block. Settings: Block, Only On Ground, Delay (ms). |
+| Anti Surround | Combat | Breaks Obsidian, Crying Obsidian, Ender Chest and Respawn Anchor blocks around you. Settings: Range and block switches. |
+| Totem Counter | Combat | Counts Totems of Undying in your inventory and offhand. Setting: Show Overlay. |
+| Combat Target HUD | Combat | Shows the shared target: name, health, absorption, distance, armor. Settings: Health Bar, Show Distance, Show Armor. |
+| Auto Crystal / Auto Anchor | Combat | Search real base and anchor positions near the target; check air space, entity space, reach and self distance. |
+| Auto Totem | Combat | Does not swap the offhand while an offhand item is in use. Cooldown resets on world change. |
+
+Every block action checks block state, entity space, reach and delay before it is sent.
+
 ## Added in 1.3
 
 | Feature | Where | Details |
@@ -114,11 +138,13 @@ and out when GUI Animations are on. The window has three panels:
 Combat Suite rules:
 
 - It only manages combat modules. It never enables every client module.
-- Presets select a fixed set. **Custom** uses the individual switches.
-- Conflicts are skipped: Triggerbot with Kill Aura, and Auto Crystal with Auto Anchor.
+- Profiles select a fixed set of compatible modules. **Custom** uses the individual switches.
+- Conflicts are skipped: Triggerbot with Kill Aura, Auto Crystal with Auto Anchor or Bed Aura,
+  and Surround, Self Trap and Burrow with Anti Surround (and with each other are skipped too).
   If an unselected module that is already on conflicts with the selection, the suite turns
   it off and restores it when the suite is turned off.
 - Modules are toggled through normal module state, so no extra event listeners are added.
+- The profile system lives in `com.ghostclient.combat.CombatProfiles` and is shared by the suite.
 
 ## Modules
 
@@ -137,7 +163,16 @@ Combat Suite rules:
 | Combat Statistics | Session kills, hits and deaths. | Show Overlay |
 | Auto Crystal | Crystal combat helper. **Private testing only.** | Target Range, Place Crystals, Break Crystals, Players Only, Delay (ms), Min Self Distance |
 | Auto Anchor | Anchor combat helper. **Private testing only.** | Target Range, Charge With Glowstone, Detonate Anchors, Players Only, Delay (ms), Min Self Distance |
-| Combat Suite | Master switch with presets and state restore. | Preset, individual module switches |
+| Bed Aura | Places and explodes beds near the target in the Nether or End. **Private testing only.** | Target Range, Players Only, Delay (ms), Min Self Distance |
+| Surround | Places blocks around your feet and head. | Block, Head Ring, Delay (ms) |
+| Self Trap | Traps yourself with blocks and a ceiling. | Block, Ceiling, Delay (ms) |
+| Auto Trap | Traps the target with blocks. **Private testing only.** | Target Range, Players Only, Block, Trap Top, Delay (ms) |
+| Burrow | Places a block at your feet. **Private testing only.** | Block, Only On Ground, Delay (ms) |
+| Anti Surround | Breaks surround blocks around you. **Private testing only.** | Range, Obsidian, Crying Obsidian, Ender Chest, Respawn Anchor |
+| Combat Targeting | Shared target selection for combat modules. | Priority, Target Range, Players Only, Switch Delay (ms) |
+| Combat Target HUD | Shows the shared target with health, distance and armor. | Health Bar, Show Distance, Show Armor |
+| Totem Counter | Counts totems in your inventory and offhand. | Show Overlay |
+| Combat Suite | Combat profiles with conflict handling and state restore. | Profile, individual module switches |
 
 ### Player
 
@@ -153,6 +188,8 @@ Combat Suite rules:
 | Entity ESP | Highlights living entities. | Range, Health Bar, Show Names, Show Distance, Fill Boxes |
 | Player ESP | Highlights other players. | Range, Health Bar, Show Names, Show Distance, Fill Boxes, Friend Filter |
 | Crystal ESP | Highlights End Crystals. | Range, Color, Style, Show Labels |
+| Anchor ESP | Highlights Respawn Anchors and their charges. | Range, Color, Style, Show Charges, Show Labels |
+| Hole ESP | Highlights safe holes with solid floor and walls. | Range, Color, Style, Walls, Floor, Show Labels |
 | Item ESP | Highlights dropped items. | Range, Show Item Names, Filter Mode, Item Filter, Show Distance, Fill Boxes |
 | Projectile ESP | Highlights projectiles and their path. | Range, Color, Style, Show Trajectory, Trajectory Ticks, Show Names |
 | Spawner ESP | Highlights mob spawners. | Range, Color, Fill Boxes, Show Labels |
@@ -185,6 +222,7 @@ Profiles use the same JSON layout, so the main config can be copied into the pro
 com.ghostclient
 ├── GhostClient          entry point; owns services and posts tick events
 ├── ClientHooks          registers each Fabric hook exactly once
+├── combat/              CombatManager (shared targets, action slot, conflict table), CombatProfiles
 ├── event/               EventBus, TickEvent, Render2DEvent, WorldChangeEvent, AttackEvent, ChatMessageEvent
 ├── module/              Module, ModuleManager, Category + combat/player/render/misc modules
 ├── setting/             BoolSetting, NumberSetting, ModeSetting, StringSetting
@@ -202,8 +240,12 @@ com.ghostclient
 - **One hook per event.** `ClientHooks` registers one tick callback, one HUD element and one
   shutdown callback. `ModuleManager` subscribes once to the event bus and dispatches to modules.
   `HudManager` gets the same render event after modules.
-- **Independent modules.** Modules only use the base class, settings and the shared render helpers.
-  A module that throws during a tick, render, attack or chat event is logged and disabled.
+- **Independent modules.** Modules only use the base class, settings, the combat system and the
+  shared render helpers. A module that throws during a tick, render, attack or chat event is logged
+  and disabled.
+- **Shared combat system.** `CombatManager` runs once per tick before the modules. It chooses one
+  target from the Combat Targeting settings, shares it with combat modules, grants one interaction
+  per tick and turns off conflicting modules when another one is enabled.
 - **User actions only.** Chat notifications and toggle sounds are called from `Module.toggle()`,
   never from `setEnabled()`, so loading a config or a profile is silent.
 - **Null-safe.** Every module checks for a player, world and screen state before acting, and
