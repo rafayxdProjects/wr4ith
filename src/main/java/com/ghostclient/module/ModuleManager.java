@@ -1,0 +1,219 @@
+package com.ghostclient.module;
+
+import com.ghostclient.event.AttackEvent;
+import com.ghostclient.event.ChatMessageEvent;
+import com.ghostclient.event.EventBus;
+import com.ghostclient.event.Render2DEvent;
+import com.ghostclient.event.TickEvent;
+import com.ghostclient.event.WorldChangeEvent;
+import com.ghostclient.module.combat.AutoAnchorModule;
+import com.ghostclient.module.combat.AutoArmorModule;
+import com.ghostclient.module.combat.AutoCrystalModule;
+import com.ghostclient.module.combat.AutoGgModule;
+import com.ghostclient.module.combat.AutoSwingModule;
+import com.ghostclient.module.combat.AutoTotemModule;
+import com.ghostclient.module.combat.CombatNotificationsModule;
+import com.ghostclient.module.combat.CombatStatisticsModule;
+import com.ghostclient.module.combat.CombatSuiteModule;
+import com.ghostclient.module.combat.HitSoundModule;
+import com.ghostclient.module.combat.KillAuraModule;
+import com.ghostclient.module.combat.TriggerbotModule;
+import com.ghostclient.module.misc.ChatSpammerModule;
+import com.ghostclient.module.player.NoFallModule;
+import com.ghostclient.module.render.BlockEspModule;
+import com.ghostclient.module.render.CrystalEspModule;
+import com.ghostclient.module.render.EntityEspModule;
+import com.ghostclient.module.render.ItemEspModule;
+import com.ghostclient.module.render.PlayerEspModule;
+import com.ghostclient.module.render.ProjectileEspModule;
+import com.ghostclient.module.render.SpawnerEspModule;
+import com.ghostclient.module.render.StorageEspModule;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.world.ClientWorld;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class ModuleManager {
+	private static final Logger LOGGER = LoggerFactory.getLogger("GhostClient/Modules");
+
+	private final EventBus eventBus;
+	private final List<Module> modules = new ArrayList<>();
+
+	public ModuleManager(EventBus eventBus) {
+		this.eventBus = eventBus;
+		// Single subscription per event. Modules never register their own hooks.
+		eventBus.subscribe(TickEvent.class, this::dispatchTick);
+		eventBus.subscribe(Render2DEvent.class, this::dispatchRender);
+		eventBus.subscribe(WorldChangeEvent.class, this::dispatchWorldChange);
+		eventBus.subscribe(AttackEvent.class, this::dispatchAttack);
+		eventBus.subscribe(ChatMessageEvent.class, this::dispatchChatMessage);
+	}
+
+	public void registerDefaults() {
+		// Combat
+		register(new TriggerbotModule());
+		register(new AutoSwingModule());
+		register(new KillAuraModule());
+		register(new AutoGgModule());
+		register(new HitSoundModule());
+		register(new AutoTotemModule());
+		register(new AutoArmorModule());
+		register(new CombatNotificationsModule());
+		register(new CombatStatisticsModule());
+		register(new AutoCrystalModule());
+		register(new AutoAnchorModule());
+		// Registered last so a config load lets it read the saved states of the other modules.
+		register(new CombatSuiteModule());
+		// Player
+		register(new NoFallModule());
+		// Render
+		register(new StorageEspModule());
+		register(new EntityEspModule());
+		register(new PlayerEspModule());
+		register(new CrystalEspModule());
+		register(new ItemEspModule());
+		register(new ProjectileEspModule());
+		register(new SpawnerEspModule());
+		register(new BlockEspModule());
+		// Misc
+		register(new ChatSpammerModule());
+	}
+
+	public <T extends Module> T register(T module) {
+		modules.add(module);
+		return module;
+	}
+
+	public List<Module> getModules() {
+		return Collections.unmodifiableList(modules);
+	}
+
+	public Module getById(String id) {
+		for (Module module : modules) {
+			if (module.getId().equals(id)) {
+				return module;
+			}
+		}
+		return null;
+	}
+
+	public List<Module> getByCategory(Category category) {
+		List<Module> result = new ArrayList<>();
+		for (Module module : modules) {
+			if (module.getCategory() == category) {
+				result.add(module);
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * Instant module search. Every word in the query must appear in the name, id,
+	 * description or category. Name matches are listed first.
+	 */
+	public List<Module> search(String query) {
+		String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+		if (normalized.isEmpty()) {
+			return getModules();
+		}
+		String[] tokens = normalized.split("\\s+");
+		List<Module> result = new ArrayList<>();
+		for (Module module : modules) {
+			String haystack = (module.getName() + " " + module.getId() + " " + module.getDescription()
+					+ " " + module.getCategory().getDisplayName()).toLowerCase(Locale.ROOT);
+			boolean matches = true;
+			for (String token : tokens) {
+				if (!haystack.contains(token)) {
+					matches = false;
+					break;
+				}
+			}
+			if (matches) {
+				result.add(module);
+			}
+		}
+		String first = tokens[0];
+		result.sort(Comparator
+				.comparingInt((Module module) -> {
+					String name = module.getName().toLowerCase(Locale.ROOT);
+					if (name.startsWith(first)) {
+						return 0;
+					}
+					return name.contains(first) ? 1 : 2;
+				})
+				.thenComparing(Module::getName, String.CASE_INSENSITIVE_ORDER));
+		return result;
+	}
+
+	private void dispatchTick(TickEvent event) {
+		for (Module module : modules) {
+			if (module.isEnabled()) {
+				try {
+					module.onTick(event.client());
+				} catch (RuntimeException e) {
+					fail(module, "tick", e);
+				}
+			}
+		}
+	}
+
+	private void dispatchRender(Render2DEvent event) {
+		for (Module module : modules) {
+			if (module.isEnabled()) {
+				try {
+					module.onRender2D(event);
+				} catch (RuntimeException e) {
+					fail(module, "render", e);
+				}
+			}
+		}
+	}
+
+	private void dispatchWorldChange(WorldChangeEvent event) {
+		ClientWorld world = event.world();
+		for (Module module : modules) {
+			try {
+				module.onWorldChange(world);
+			} catch (RuntimeException e) {
+				fail(module, "world change", e);
+			}
+		}
+	}
+
+	private void dispatchAttack(AttackEvent event) {
+		for (Module module : modules) {
+			if (module.isEnabled()) {
+				try {
+					module.onAttack(event);
+				} catch (RuntimeException e) {
+					fail(module, "attack", e);
+				}
+			}
+		}
+	}
+
+	private void dispatchChatMessage(ChatMessageEvent event) {
+		for (Module module : modules) {
+			if (module.isEnabled()) {
+				try {
+					module.onChatMessage(event);
+				} catch (RuntimeException e) {
+					fail(module, "chat", e);
+				}
+			}
+		}
+	}
+
+	private void fail(Module module, String phase, RuntimeException e) {
+		LOGGER.error("Module '{}' failed during {} and was disabled.", module.getName(), phase, e);
+		try {
+			module.setEnabled(false);
+		} catch (RuntimeException ignored) {
+			// Already disabled or cleanup failed; the module stays off.
+		}
+	}
+}
