@@ -1,0 +1,107 @@
+package com.ghostclient;
+
+import com.ghostclient.config.ClientSettings;
+import com.ghostclient.config.ConfigManager;
+import com.ghostclient.config.ProfileManager;
+import com.ghostclient.event.EventBus;
+import com.ghostclient.event.Render2DEvent;
+import com.ghostclient.event.TickEvent;
+import com.ghostclient.event.WorldChangeEvent;
+import com.ghostclient.friends.FriendManager;
+import com.ghostclient.gui.GuiTheme;
+import com.ghostclient.hud.HudManager;
+import com.ghostclient.keybind.KeybindManager;
+import com.ghostclient.module.ModuleManager;
+import com.ghostclient.render.RenderMatrices;
+import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.world.ClientWorld;
+
+public final class GhostClient implements ClientModInitializer {
+	public static final String MOD_ID = "ghostclient";
+	public static final String MOD_NAME = "WR4ITH";
+	public static final String MOD_VERSION = "1.3";
+
+	private static GhostClient instance;
+
+	private final EventBus eventBus = new EventBus();
+	private ClientSettings clientSettings;
+	private HudManager hudManager;
+	private FriendManager friendManager;
+	private ModuleManager moduleManager;
+	private KeybindManager keybindManager;
+	private ConfigManager configManager;
+	private ProfileManager profileManager;
+	private ClientWorld lastWorld;
+
+	@Override
+	public void onInitializeClient() {
+		instance = this;
+		clientSettings = new ClientSettings();
+		hudManager = new HudManager();
+		friendManager = new FriendManager();
+		moduleManager = new ModuleManager(eventBus);
+		keybindManager = new KeybindManager(moduleManager);
+		configManager = new ConfigManager(moduleManager, keybindManager, clientSettings, friendManager, hudManager);
+		profileManager = new ProfileManager(configManager);
+
+		// HUD widgets render after the module overlays.
+		eventBus.subscribe(Render2DEvent.class, hudManager::render);
+
+		moduleManager.registerDefaults();
+		GuiTheme.setTheme(clientSettings.getTheme());
+		configManager.load();
+		ClientHooks.register(this);
+	}
+
+	/**
+	 * Called once per client tick from a single Fabric hook.
+	 */
+	public void onClientTick(MinecraftClient client) {
+		ClientWorld world = client.world;
+		if (world != lastWorld) {
+			lastWorld = world;
+			RenderMatrices.invalidate();
+			eventBus.post(new WorldChangeEvent(world));
+		}
+
+		keybindManager.onTick(client);
+		eventBus.post(new TickEvent(client));
+	}
+
+	public static GhostClient get() {
+		return instance;
+	}
+
+	public EventBus getEventBus() {
+		return eventBus;
+	}
+
+	public ModuleManager getModuleManager() {
+		return moduleManager;
+	}
+
+	public KeybindManager getKeybindManager() {
+		return keybindManager;
+	}
+
+	public ConfigManager getConfigManager() {
+		return configManager;
+	}
+
+	public ProfileManager getProfileManager() {
+		return profileManager;
+	}
+
+	public ClientSettings getClientSettings() {
+		return clientSettings;
+	}
+
+	public HudManager getHudManager() {
+		return hudManager;
+	}
+
+	public FriendManager getFriendManager() {
+		return friendManager;
+	}
+}
