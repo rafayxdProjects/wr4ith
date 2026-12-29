@@ -3,6 +3,18 @@
 All versions of WR4ITH target **Minecraft 1.21.11** with the **Fabric** mod loader.
 Required: Java 21, Fabric Loader 0.18+ and Fabric API 0.141.7+1.21.11.
 
+## 1.4.5 — Modular Widget System
+
+- New independent widget subsystem (`com.ghostclient.widgets`) with its own config file `config/ghostclient/widgets.json`. The ClickGUI, its Editor page and the menu look are not changed.
+- New Widget Editor screen, opened with its own keybind (default **F7**, changeable in the editor without touching the ClickGUI keybind).
+- Editor features: widget library sidebar by category, live HUD preview, drag to move, corner handle and slider to resize (0.5x to 2.5x), snap-to-grid, visibility switches, opacity slider, background slider, position sliders, reset one widget or all, style and accent selection, animations switch.
+- 16 widgets: Player Status, Coordinates, Direction, Biome, Armor Status, Potion Effects, Inventory Preview, Target Information, Totem Counter, Combat Status, Speed, Movement Direction, FPS, Ping, Clock, Active Modules. Each shows live game data and has a compact dark design.
+- Built-in layouts: Default, Compact, Combat, Minimal. Save, apply and delete your own named layouts in the editor.
+- Styles: Ghost, Glass, Solid, Minimal. Accent colours: Icy Blue, Violet, Mint, Amber, Rose, Silver.
+- Lightweight animations: short fade-in when a widget is enabled and smooth health bars. No heavy per-frame work.
+- First start turns off the old simple HUD widgets one time to prevent duplicates. The old Editor page and the HUD master switch still work.
+- Jar: `wr4ith-1.4.5.jar`.
+
 ## 1.4 — Serious Combat Update
 
 - New combat intelligence system (`CombatManager`): detects nearby entities, finds and scores combat targets, shares the target between modules, grants one interaction per tick and enforces conflict rules.

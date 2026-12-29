@@ -19,7 +19,8 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 | Version | Minecraft | Mod loader | Jar name | Summary |
 | --- | --- | --- | --- | --- |
-| [1.4](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.4) | 1.21.11 | Fabric | `wr4ith-1.4.jar` | Serious combat update: combat intelligence, combat profiles, 11 new combat and ESP modules. Latest. |
+| [1.4.5](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.4.5) | 1.21.11 | Fabric | `wr4ith-1.4.5.jar` | Modular widget system: 16 HUD widgets, separate Widget Editor, presets and its own config. Latest. |
+| [1.4](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.4) | 1.21.11 | Fabric | `wr4ith-1.4.jar` | Serious combat update: combat intelligence, combat profiles, 11 new combat and ESP modules. |
 | [1.3](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.3) | 1.21.11 | Fabric | `wr4ith-1.3.jar` | ESP expansion, combat expansion, Combat Suite, HUD switch. |
 | [1.2](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.2) | 1.21.11 | Fabric | `wr4ith-1.2.jar` | Search, config profiles, HUD editor, toggle sounds, friends, themes. |
 | [1.1](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.1) | 1.21.11 | Fabric | `wr4ith-1.1.jar` | Renamed to WR4ITH, `[WR4ITH]` notifications, fixes. |
@@ -27,7 +28,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 Download the newest jar from the [latest release](https://github.com/rafayxdProjects/wr4ith/releases/latest).
-The source code in this repository is version 1.4.
+The source code in this repository is version 1.4.5.
 
 ## Build
 
@@ -37,7 +38,7 @@ Requirements: **JDK 21** and an internet connection for the first build.
 ./gradlew build
 ```
 
-The mod jar is written to `build/libs/wr4ith-1.4.jar` (ignore the `-sources` jar).
+The mod jar is written to `build/libs/wr4ith-1.4.5.jar` (ignore the `-sources` jar).
 On Windows use `gradlew.bat build`.
 
 To try it in a development client:
@@ -49,7 +50,7 @@ To try it in a development client:
 ### Install
 
 1. Install Fabric Loader 0.18 or newer for Minecraft 1.21.11.
-2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.4.jar` in `.minecraft/mods`.
+2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.4.5.jar` in `.minecraft/mods`.
 3. Start the game.
 
 ## Usage
@@ -77,6 +78,31 @@ and out when GUI Animations are on. The window has three panels:
 - `Esc` closes the right panel field or keybind capture first, then closes the menu.
   Changes are saved to `config/ghostclient.json`.
 - Module keybinds work while no screen is open. Keybind toggles are saved immediately.
+
+## Added in 1.4.5 — Modular Widget System
+
+The ClickGUI (Right Shift), its Editor page and the menu look are unchanged. The widget
+system is a separate package (`widgets`) with its own screen, keybind and config file.
+
+- **Widget Editor**: press **F7** in game. It has a widget library sidebar, a live HUD
+  preview, a settings panel, layout presets and a keybind button to change the F7 key
+  (press the button, then press a key; Backspace resets it to F7).
+- **Library**: Player (Player Status, Coordinates, Direction, Biome, Armor Status, Potion
+  Effects, Inventory Preview), Combat (Target Information, Totem Counter, Combat Status),
+  Movement (Speed, Movement Direction), System (FPS, Ping, Clock, Active Modules).
+- **Per widget**: visibility, drag position (snap-to-grid in the preview), scale (0.5x to
+  2.5x, use the corner handle or slider), opacity, background strength and reset.
+- **Global look**: four styles (Ghost, Glass, Solid, Minimal), six accent colours,
+  snap-to-grid and animations.
+- **Presets**: built-in Default, Compact, Combat and Minimal layouts. Save your own layouts
+  from the editor and load or delete them. Built-in presets cannot be deleted.
+- **Saved config**: `config/ghostclient/widgets.json` stores positions, scales, visibility,
+  opacity, background, style, accent, keybind, snap, animations and your presets.
+- **First start**: the old simple HUD widgets (FPS, XYZ, Speed, Facing) turn off one time so
+  nothing is shown twice. The old Editor page still works and can turn them back on.
+  The sidebar **HUD** switch and Settings > HUD Overlay still hide the whole HUD.
+- **Independent**: widgets read game data directly (shared combat target, inventory,
+  modules) and do not change module code. Existing modules and overlays still work.
 
 ## Added in 1.2
 
@@ -230,7 +256,9 @@ com.ghostclient
 ├── sound/               SoundManager (generated toggle and hit sounds)
 ├── keybind/             Keybind, KeybindManager
 ├── render/              RenderMatrices, EspRenderer, EspColors
-├── hud/                 HudWidget, HudManager (HUD widgets and editor data)
+├── hud/                 HudWidget, HudManager (old simple HUD widgets and old editor data)
+├── widgets/             Widget, WidgetManager, WidgetRenderer, WidgetConfig, WidgetRegistry,
+│                        WidgetCategory, WidgetStyle, WidgetEditorScreen + widget/ library
 ├── friends/             FriendManager (friend list)
 ├── config/              ClientSettings, ConfigManager, ProfileManager
 ├── gui/                 ClickGui, GuiTheme (themes and rounded drawing), UiIcons
