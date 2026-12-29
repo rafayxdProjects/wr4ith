@@ -14,6 +14,7 @@ import com.ghostclient.hud.HudManager;
 import com.ghostclient.keybind.KeybindManager;
 import com.ghostclient.module.ModuleManager;
 import com.ghostclient.render.RenderMatrices;
+import com.ghostclient.widgets.WidgetManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
@@ -21,7 +22,7 @@ import net.minecraft.client.world.ClientWorld;
 public final class GhostClient implements ClientModInitializer {
 	public static final String MOD_ID = "ghostclient";
 	public static final String MOD_NAME = "WR4ITH";
-	public static final String MOD_VERSION = "1.4";
+	public static final String MOD_VERSION = "1.4.5";
 
 	private static GhostClient instance;
 
@@ -29,6 +30,7 @@ public final class GhostClient implements ClientModInitializer {
 	private CombatManager combatManager;
 	private ClientSettings clientSettings;
 	private HudManager hudManager;
+	private WidgetManager widgetManager;
 	private FriendManager friendManager;
 	private ModuleManager moduleManager;
 	private KeybindManager keybindManager;
@@ -49,13 +51,18 @@ public final class GhostClient implements ClientModInitializer {
 		keybindManager = new KeybindManager(moduleManager);
 		configManager = new ConfigManager(moduleManager, keybindManager, clientSettings, friendManager, hudManager);
 		profileManager = new ProfileManager(configManager);
+		// Modular widget subsystem. It is separate from the ClickGUI and from the old HUD.
+		widgetManager = new WidgetManager(this);
 
 		// HUD widgets render after the module overlays.
 		eventBus.subscribe(Render2DEvent.class, hudManager::render);
+		eventBus.subscribe(Render2DEvent.class, widgetManager::render);
+		eventBus.subscribe(TickEvent.class, widgetManager::onTick);
 
 		moduleManager.registerDefaults();
 		GuiTheme.setTheme(clientSettings.getTheme());
 		configManager.load();
+		widgetManager.load();
 		ClientHooks.register(this);
 	}
 
@@ -108,6 +115,10 @@ public final class GhostClient implements ClientModInitializer {
 
 	public HudManager getHudManager() {
 		return hudManager;
+	}
+
+	public WidgetManager getWidgetManager() {
+		return widgetManager;
 	}
 
 	public FriendManager getFriendManager() {
