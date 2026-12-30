@@ -1,0 +1,74 @@
+name: Release 1.6
+
+on:
+  push:
+    paths:
+      - '.github/workflows/release-1.6.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply update bundle
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64, gzip, hashlib
+          parts = sorted(Path('.release-tmp').glob('p*'))
+          if not parts:
+              raise SystemExit('No bundle parts found')
+          data = base64.b64decode(''.join(p.read_text().strip() for p in parts))
+          print('bundle sha256', hashlib.sha256(data).hexdigest())
+          Path('/tmp/update.patch').write_bytes(gzip.decompress(data))
+          PY
+          git apply --check /tmp/update.patch
+          git apply /tmp/update.patch
+          rm -rf .release-tmp
+          rm -f .github/workflows/release-1.6.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "WR4ITH 1.6: Anti-Cheat Compatibility & Anarchy Update" -m "Profiles, diagnostics, safe inventory path and audit fixes. No bypass logic."
+            git push origin HEAD:main
+          fi
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon --console=plain
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES='WR4ITH 1.6 - Anti-Cheat Compatibility & Anarchy Update
+
+          - Test profiles Off, GrimAC, Vulcan and Spartan: conservative action gaps, reach cap, inventory gap, NoFall movement refusal and fail-safe after unconfirmed actions. No stealth or bypass logic.
+          - Settings page: Compat Profile selector and per-profile diagnostics at the end of the page. The rest of the GUI is unchanged.
+          - Diagnostics: actions per module, blocked actions, unconfirmed actions and server corrections, written to the game log and config/ghostclient/diagnostics.log.
+          - Shared safe inventory path for Auto Totem, Auto Armor and the Anarchy inventory helpers.
+          - Audit fixes for Kill Aura, Triggerbot, combat screen checks and Auto Armor world change.
+          - Config key settings.compat_profile; old configs load with Off. See COMPATIBILITY.md.
+          - Jar: wr4ith-1.6.jar (Minecraft 1.21.11, Fabric, Java 21). In-game tests against GrimAC, Vulcan and Spartan were not run; no compatibility result is claimed.'
+          if gh release view v1.6 >/dev/null 2>&1; then
+            gh release upload v1.6 build/libs/wr4ith-1.6.jar --clobber
+          else
+            gh release create v1.6 build/libs/wr4ith-1.6.jar --target "$(git rev-parse HEAD)" --latest --title "WR4ITH 1.6 - Anti-Cheat Compatibility & Anarchy Update" --notes "$NOTES"
+          fi
