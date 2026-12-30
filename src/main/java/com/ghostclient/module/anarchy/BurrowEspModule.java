@@ -27,7 +27,7 @@ public final class BurrowEspModule extends Module {
 	private final NumberSetting range = addSetting(
 			new NumberSetting("range", "Range", 48.0, 8.0, 128.0, 4.0));
 	private final ModeSetting color = addSetting(
-			new ModeSetting("color", "Color", "Amber", EspColors.PRESETS));
+			new ModeSetting("color", "Color", "Orange", EspColors.PRESETS));
 	private final ModeSetting style = addSetting(
 			new ModeSetting("style", "Style", "Outline", "Outline", "Fill", "Both"));
 	private final BoolSetting labels = addSetting(
