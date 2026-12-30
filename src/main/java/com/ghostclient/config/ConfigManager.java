@@ -1,6 +1,8 @@
 package com.ghostclient.config;
 
 import com.ghostclient.GhostClient;
+import com.ghostclient.compat.AcProfile;
+import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.friends.FriendManager;
 import com.ghostclient.gui.GuiTheme;
 import com.ghostclient.hud.HudManager;
@@ -141,6 +143,9 @@ public final class ConfigManager {
 		clientSettings.setSoundVolume(optDouble(settings, "sound_volume", clientSettings.getSoundVolume()));
 		clientSettings.setNotificationsEnabled(optBoolean(settings, "notifications_enabled", clientSettings.isNotificationsEnabled()));
 		clientSettings.setHudEnabled(optBoolean(settings, "hud_enabled", clientSettings.isHudEnabled()));
+		clientSettings.setCompatProfile(AcProfile.fromName(
+				optString(settings, "compat_profile", clientSettings.getCompatProfile().getDisplayName())));
+		CompatMonitor.setProfile(clientSettings.getCompatProfile());
 	}
 
 	private void applyHud(JsonObject hud) {
@@ -226,6 +231,7 @@ public final class ConfigManager {
 		settingsObject.addProperty("sound_volume", clientSettings.getSoundVolume());
 		settingsObject.addProperty("notifications_enabled", clientSettings.isNotificationsEnabled());
 		settingsObject.addProperty("hud_enabled", clientSettings.isHudEnabled());
+		settingsObject.addProperty("compat_profile", clientSettings.getCompatProfile().getDisplayName());
 		root.add("settings", settingsObject);
 
 		JsonArray friendsArray = new JsonArray();

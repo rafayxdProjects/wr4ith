@@ -2,6 +2,7 @@ package com.ghostclient.module.combat;
 
 import com.ghostclient.GhostClient;
 import com.ghostclient.combat.CombatManager;
+import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
@@ -106,6 +107,8 @@ public final class AutoAnchorModule extends Module {
 				BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, pos, false);
 				if (client.interactionManager.interactBlock(player, glowstone, hit).isAccepted()) {
 					player.swingHand(glowstone);
+					CompatMonitor.expectBlock(world, pos, blockState -> blockState.isOf(Blocks.RESPAWN_ANCHOR)
+							&& blockState.get(RespawnAnchorBlock.CHARGES) > 0, "anchor charge");
 					nextActionNanos = now + delayNanos();
 				}
 				return;
@@ -125,6 +128,8 @@ public final class AutoAnchorModule extends Module {
 				BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, pos, false);
 				if (client.interactionManager.interactBlock(player, hand, hit).isAccepted()) {
 					player.swingHand(hand);
+					CompatMonitor.expectBlock(world, pos,
+							blockState -> !blockState.isOf(Blocks.RESPAWN_ANCHOR), "anchor detonation");
 					nextActionNanos = now + delayNanos();
 				}
 				return;

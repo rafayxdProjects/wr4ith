@@ -1,5 +1,7 @@
 package com.ghostclient.module.combat;
 
+import com.ghostclient.GhostClient;
+import com.ghostclient.combat.CombatManager;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
@@ -57,6 +59,10 @@ public final class TriggerbotModule extends Module {
 			return;
 		}
 
+		CombatManager combat = GhostClient.get() == null ? null : GhostClient.get().getCombatManager();
+		if (combat != null && !combat.tryClaimAction(getId())) {
+			return;
+		}
 		client.interactionManager.attackEntity(player, living);
 		if (swing.getValue()) {
 			player.swingHand(Hand.MAIN_HAND);

@@ -3,6 +3,17 @@
 All versions of WR4ITH target **Minecraft 1.21.11** with the **Fabric** mod loader.
 Required: Java 21, Fabric Loader 0.18+ and Fabric API 0.141.7+1.21.11.
 
+## 1.6 — Anti-Cheat Compatibility & Anarchy Update
+
+- New compatibility test framework (`compat/`): test profiles **Off**, **GrimAC**, **Vulcan** and **Spartan**. Profiles raise the minimum gap between automated actions, cap interaction reach, refuse non-vanilla movement packets (NoFall), use a longer inventory gap, and disable a module after repeated unconfirmed actions. They add no stealth or bypass logic.
+- New Settings controls at the end of the existing Settings page: **Compat Profile** selector and per-profile diagnostic counts (actions, blocked, unconfirmed, corrections). The rest of the GUI, its categories, colours, positions and widgets are unchanged.
+- Detailed diagnostics: automated actions are attributed to the ticking module; block, bed, anchor and inventory results are checked 8 ticks later for server rejection; server position and rotation corrections are logged and linked to recent module actions. Events go to the game log and `config/ghostclient/diagnostics.log`.
+- Shared safe inventory path (`compat/SafeInventory`) for Auto Totem, Auto Armor and the Anarchy inventory helpers: own-inventory check, no open screen, minimum gap and confirmation check.
+- Audit fixes: Kill Aura and Triggerbot use the shared one-action-per-tick claim; combat actions require the player's own screen handler; Auto Armor resets on world change.
+- Config key `settings.compat_profile` is saved; old configs load with **Off**, so existing settings stay compatible.
+- Build: `./gradlew build` passes and runs `compatSelfTest` (55 checks). In-game tests against GrimAC, Vulcan and Spartan were not run in this environment; no compatibility result is claimed. See `COMPATIBILITY.md`.
+- Version 1.6, jar `wr4ith-1.6.jar`.
+
 ## 1.5 — Anarchy Update
 
 - New Anarchy section in the existing WR4ITH menu: press Left Alt in game to open the menu on the Anarchy category, and press Left Alt or Esc again to close it. It uses the existing search, scrollable module list, expandable module settings and animations. No separate GUI is added. Key polling stops while any screen is open, so typing never opens it. The Right Shift menu and its keybind are unchanged.

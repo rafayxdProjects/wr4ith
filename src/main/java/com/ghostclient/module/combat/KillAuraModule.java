@@ -11,8 +11,12 @@ import com.ghostclient.setting.NumberSetting;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.decoration.ArmorStandEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Hand;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
@@ -91,6 +95,10 @@ public final class KillAuraModule extends Module {
 			return;
 		}
 
+		CombatManager combat = GhostClient.get() == null ? null : GhostClient.get().getCombatManager();
+		if (combat != null && !combat.tryClaimAction(getId())) {
+			return;
+		}
 		client.interactionManager.attackEntity(player, target);
 		if (swing.getValue()) {
 			player.swingHand(Hand.MAIN_HAND);

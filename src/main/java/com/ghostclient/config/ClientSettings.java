@@ -1,5 +1,7 @@
 package com.ghostclient.config;
 
+import com.ghostclient.compat.AcProfile;
+
 /**
  * Client-wide preferences that are not attached to a single module.
  */
@@ -13,6 +15,7 @@ public final class ClientSettings {
 	private double soundVolume = 70.0;
 	private boolean notificationsEnabled = true;
 	private boolean hudEnabled = true;
+	private AcProfile compatProfile = AcProfile.OFF;
 
 	public String getTheme() {
 		return theme;
@@ -88,6 +91,14 @@ public final class ClientSettings {
 
 	public void setHudEnabled(boolean hudEnabled) {
 		this.hudEnabled = hudEnabled;
+	}
+
+	public AcProfile getCompatProfile() {
+		return compatProfile;
+	}
+
+	public void setCompatProfile(AcProfile compatProfile) {
+		this.compatProfile = compatProfile == null ? AcProfile.OFF : compatProfile;
 	}
 
 }

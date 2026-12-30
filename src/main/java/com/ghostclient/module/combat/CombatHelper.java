@@ -1,5 +1,7 @@
 package com.ghostclient.module.combat;
 
+import com.ghostclient.compat.CompatMonitor;
+import com.ghostclient.compat.SafeInventory;
 import java.util.function.Predicate;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
@@ -12,7 +14,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
@@ -40,7 +41,8 @@ public final class CombatHelper {
 	public static boolean canAct(MinecraftClient client) {
 		ClientPlayerEntity player = client.player;
 		return player != null && client.world != null && client.interactionManager != null
-				&& client.currentScreen == null && player.isAlive() && !player.isSpectator();
+				&& client.currentScreen == null && player.isAlive() && !player.isSpectator()
+				&& player.currentScreenHandler == player.playerScreenHandler;
 	}
 
 	/** Nearest living, attackable target within range (block distance). */
@@ -71,10 +73,9 @@ public final class CombatHelper {
 		return inventoryIndex < 9 ? inventoryIndex + 36 : inventoryIndex;
 	}
 
-	/** Swaps a main-inventory slot with the offhand slot (button 40 = offhand). */
+	/** Swaps a main-inventory slot with the offhand slot through the shared safe inventory path. */
 	public static void swapWithOffhand(MinecraftClient client, ClientPlayerEntity player, int inventoryIndex) {
-		client.interactionManager.clickSlot(player.currentScreenHandler.syncId, inventoryScreenSlot(inventoryIndex),
-				40, SlotActionType.SWAP, player);
+		SafeInventory.swapWithOffhand(client, player, inventoryIndex);
 	}
 
 	/** Returns a hand that holds the given item, or null. */
@@ -198,10 +199,13 @@ public final class CombatHelper {
 				continue;
 			}
 			BlockHitResult hit = new BlockHitResult(hitPos, face, support, false);
+			// Capture the held stack before the action, because placing the last block empties it.
+			ItemStack held = player.getStackInHand(hand);
 			// One interaction attempt per call keeps the packet rate low and predictable.
 			ActionResult result = client.interactionManager.interactBlock(player, hand, hit);
 			if (result.isAccepted()) {
 				player.swingHand(hand);
+				CompatMonitor.expectPlacedBlock(world, pos, held, "block placement");
 				return true;
 			}
 			return false;

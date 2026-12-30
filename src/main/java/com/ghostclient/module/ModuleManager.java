@@ -1,5 +1,6 @@
 package com.ghostclient.module;
 
+import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.compat.ModuleDiagnostics;
 import com.ghostclient.event.AttackEvent;
 import com.ghostclient.event.ChatMessageEvent;
@@ -191,9 +192,13 @@ public final class ModuleManager {
 		for (Module module : modules) {
 			if (module.isEnabled()) {
 				try {
+					// Compatibility actions are attributed to the module that is ticking.
+					CompatMonitor.enterModule(module);
 					module.onTick(event.client());
 				} catch (RuntimeException e) {
 					fail(module, "tick", e);
+				} finally {
+					CompatMonitor.exitModule();
 				}
 			}
 		}

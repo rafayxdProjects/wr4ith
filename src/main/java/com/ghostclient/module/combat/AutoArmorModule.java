@@ -1,11 +1,13 @@
 package com.ghostclient.module.combat;
 
+import com.ghostclient.compat.SafeInventory;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
 import com.ghostclient.setting.NumberSetting;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.EquippableComponent;
@@ -13,7 +15,6 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.SlotActionType;
 
 /**
  * Equips better armor pieces from the local player's inventory into empty or weaker slots.
@@ -42,6 +43,11 @@ public final class AutoArmorModule extends Module {
 
 	@Override
 	protected void onDisabled() {
+		cooldown = 0;
+	}
+
+	@Override
+	public void onWorldChange(ClientWorld world) {
 		cooldown = 0;
 	}
 
@@ -80,13 +86,9 @@ public final class AutoArmorModule extends Module {
 				}
 			}
 			if (bestIndex >= 0) {
-				int syncId = player.currentScreenHandler.syncId;
-				int inventorySlot = CombatHelper.inventoryScreenSlot(bestIndex);
 				int armorSlot = SCREEN_SLOTS[slotIndex];
 				// Pick up the new piece, place/swap it in the armor slot, then put the old piece back.
-				client.interactionManager.clickSlot(syncId, inventorySlot, 0, SlotActionType.PICKUP, player);
-				client.interactionManager.clickSlot(syncId, armorSlot, 0, SlotActionType.PICKUP, player);
-				client.interactionManager.clickSlot(syncId, inventorySlot, 0, SlotActionType.PICKUP, player);
+				SafeInventory.swapWithArmor(client, player, bestIndex, armorSlot);
 				cooldown = (int) Math.round(delay.getValue());
 				return;
 			}

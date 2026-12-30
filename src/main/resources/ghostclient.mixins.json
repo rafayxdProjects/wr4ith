@@ -6,6 +6,7 @@
 	"client": [
 		"WorldRendererMixin",
 		"ClientPlayerInteractionManagerMixin",
+		"ClientPlayNetworkHandlerMixin",
 		"ChatHudMixin"
 	],
 	"injectors": {

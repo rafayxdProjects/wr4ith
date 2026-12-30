@@ -1,6 +1,7 @@
 package com.ghostclient;
 
 import com.ghostclient.combat.CombatManager;
+import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.config.ClientSettings;
 import com.ghostclient.config.ConfigManager;
 import com.ghostclient.config.ProfileManager;
@@ -22,7 +23,7 @@ import net.minecraft.client.world.ClientWorld;
 public final class GhostClient implements ClientModInitializer {
 	public static final String MOD_ID = "ghostclient";
 	public static final String MOD_NAME = "WR4ITH";
-	public static final String MOD_VERSION = "1.5";
+	public static final String MOD_VERSION = "1.6";
 
 	private static GhostClient instance;
 
@@ -41,6 +42,7 @@ public final class GhostClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		instance = this;
+		CompatMonitor.onSessionStart();
 		clientSettings = new ClientSettings();
 		hudManager = new HudManager();
 		friendManager = new FriendManager();
@@ -63,6 +65,7 @@ public final class GhostClient implements ClientModInitializer {
 		GuiTheme.setTheme(clientSettings.getTheme());
 		configManager.load();
 		widgetManager.load();
+		CompatMonitor.setProfile(clientSettings.getCompatProfile());
 		ClientHooks.register(this);
 	}
 
@@ -77,6 +80,7 @@ public final class GhostClient implements ClientModInitializer {
 			eventBus.post(new WorldChangeEvent(world));
 		}
 
+		CompatMonitor.onClientTick(client);
 		keybindManager.onTick(client);
 		eventBus.post(new TickEvent(client));
 	}

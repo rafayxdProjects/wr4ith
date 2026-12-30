@@ -2,6 +2,7 @@ package com.ghostclient.module.combat;
 
 import com.ghostclient.GhostClient;
 import com.ghostclient.combat.CombatManager;
+import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
@@ -13,6 +14,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
@@ -199,8 +201,10 @@ public final class BedAuraModule extends Module {
 		BlockPos support = bestFoot.down();
 		Vec3d hitPos = new Vec3d(bestFoot.getX() + 0.5, bestFoot.getY(), bestFoot.getZ() + 0.5);
 		BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, support, false);
+		ItemStack held = player.getStackInHand(hand);
 		if (client.interactionManager.interactBlock(player, hand, hit).isAccepted()) {
 			player.swingHand(hand);
+			CompatMonitor.expectPlacedBlock(world, bestFoot, held, "bed placement");
 			nextActionNanos = now + delayNanos();
 		}
 	}

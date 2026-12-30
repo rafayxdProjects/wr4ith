@@ -44,3 +44,19 @@ jar {
 		rename { "${it}_${project.base.archivesName.get()}" }
 	}
 }
+
+tasks.register('compatSelfTest', JavaExec) {
+	group = 'verification'
+	description = 'Runs the pure Java compatibility profile self-test.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.ghostclient.compat.CompatSelfTest'
+}
+
+tasks.named('check') {
+	dependsOn 'compatSelfTest'
+}
+
+tasks.named('test') {
+	// The self-test is a plain Java program; no JUnit tests are present.
+	failOnNoDiscoveredTests = false
+}

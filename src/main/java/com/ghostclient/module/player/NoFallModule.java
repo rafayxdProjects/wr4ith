@@ -1,5 +1,7 @@
 package com.ghostclient.module.player;
 
+import com.ghostclient.compat.ActionType;
+import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
@@ -37,7 +39,10 @@ public final class NoFallModule extends Module {
 		if (player.isOnGround() || player.fallDistance < minFall.getValue()) {
 			return;
 		}
-
+		// Profiles can refuse non-vanilla movement packets; the module stays on but idle.
+		if (!CompatMonitor.allowAction(ActionType.MOVEMENT_PACKET, 0.0)) {
+			return;
+		}
 		networkHandler.sendPacket(new PlayerMoveC2SPacket.OnGroundOnly(true, false));
 	}
 }

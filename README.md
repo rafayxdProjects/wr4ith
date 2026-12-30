@@ -19,6 +19,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 | Version | Minecraft | Mod loader | Jar name | Summary |
 | --- | --- | --- | --- | --- |
+| [1.6](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.6) | 1.21.11 | Fabric | `wr4ith-1.6.jar` | Anti-Cheat Compatibility & Anarchy Update: test profiles, diagnostics, safe inventory path and audit fixes. |
 | [1.5](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.5) | 1.21.11 | Fabric | `wr4ith-1.5.jar` | Anarchy Update: Anarchy section in the WR4ITH GUI (Left Alt), 10 Anarchy modules and a Widgets category. |
 | [1.4.5](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.4.5) | 1.21.11 | Fabric | `wr4ith-1.4.5.jar` | Modular widget system: 16 HUD widgets, separate Widget Editor, presets and its own config. |
 | [1.4](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.4) | 1.21.11 | Fabric | `wr4ith-1.4.jar` | Serious combat update: combat intelligence, combat profiles, 11 new combat and ESP modules. |
@@ -29,7 +30,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 Download the newest jar from the [latest release](https://github.com/rafayxdProjects/wr4ith/releases/latest).
-The source code in this repository is version 1.5.
+The source code in this repository is version 1.6.
 
 ## Build
 
@@ -39,7 +40,7 @@ Requirements: **JDK 21** and an internet connection for the first build.
 ./gradlew build
 ```
 
-The mod jar is written to `build/libs/wr4ith-1.5.jar` (ignore the `-sources` jar).
+The mod jar is written to `build/libs/wr4ith-1.6.jar` (ignore the `-sources` jar).
 On Windows use `gradlew.bat build`.
 
 To try it in a development client:
@@ -51,7 +52,7 @@ To try it in a development client:
 ### Install
 
 1. Install Fabric Loader 0.18 or newer for Minecraft 1.21.11.
-2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.5.jar` in `.minecraft/mods`.
+2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.6.jar` in `.minecraft/mods`.
 3. Start the game.
 
 ## Usage
@@ -79,6 +80,65 @@ and out when GUI Animations are on. The window has three panels:
 - `Esc` closes the right panel field or keybind capture first, then closes the menu.
   Changes are saved to `config/ghostclient.json`.
 - Module keybinds work while no screen is open. Keybind toggles are saved immediately.
+
+## Added in 1.6 — Anti-Cheat Compatibility & Anarchy Update
+
+Technical compatibility update for controlled private-server testing. The menu layout,
+categories, colours, positions and widgets are unchanged. The only UI addition is a
+**Compat Profile** selector and three diagnostic lines at the end of the existing
+Settings page.
+
+### Test profiles
+
+A profile makes automated actions more conservative for a test. It does not hide actions,
+alter packets to avoid detection, or claim that a server accepts a module.
+
+| Profile | Min action gap | Min inventory gap | Reach cap | NoFall movement packet | Disable after unconfirmed actions |
+| --- | --- | --- | --- | --- | --- |
+| Off | module delays | 60 ms | none | allowed | never |
+| GrimAC | 100 ms | 80 ms | 4.5 | refused | 3 |
+| Vulcan | 150 ms | 120 ms | 4.5 | refused | 3 |
+| Spartan | 200 ms | 160 ms | 4.5 | refused | 2 |
+
+- Saved as `settings.compat_profile` in `config/ghostclient.json`. Old configs load with **Off**.
+- In a profile, automated attacks, block placements, item uses and block breaking share
+  the minimum action gap. Inventory operations use the inventory gap. Interactions above
+  the reach cap are refused. NoFall stays on but sends nothing. After the listed number
+  of unconfirmed actions in a row, the module is disabled.
+
+### Diagnostics
+
+- Every automated action is attributed to the module that is ticking. Manual player
+  actions are never blocked or counted.
+- After a block placement, bed placement, anchor charge or detonation, or an inventory
+  swap or drop, the client checks the expected result 8 ticks later. A missing result is
+  logged as **unconfirmed** (a likely server rejection).
+- Server position and rotation packets are logged as **corrections** and linked to the
+  module that acted in the last 1.5 seconds. Large teleports and the first second after
+  a world change are ignored.
+- Events go to the game log and `config/ghostclient/diagnostics.log`. The Settings page
+  shows counts for each test profile: actions, blocked, unconfirmed and corrections.
+- These checks watch vanilla behaviour only. They show that a server rejected or
+  corrected an action; they do not identify which anti-cheat plugin made the decision.
+
+### Audit fixes
+
+- NoFall is refused in test profiles. **Off** keeps the 1.5 behaviour.
+- Auto Totem, Auto Armor and the Anarchy inventory helpers now share
+  `compat/SafeInventory`: own-inventory check, no open screen, minimum gap and a
+  confirmation check.
+- Combat actions also check that no container screen handler is open.
+- Kill Aura and Triggerbot now use the shared one-action-per-tick claim in `CombatManager`.
+- Auto Armor resets its cooldown on world change and uses the shared inventory path.
+
+### Testing status
+
+- `./gradlew build` passes and runs `compatSelfTest` (55 checks of profile rules, counters
+  and fail-safe logic).
+- In-game tests against GrimAC, Vulcan and Spartan were not run: this environment has no
+  Minecraft client and no anti-cheat server. No compatibility result is claimed. See
+  [COMPATIBILITY.md](COMPATIBILITY.md) for the private-server test procedure.
+- Jar: `wr4ith-1.6.jar`.
 
 ## Added in 1.5 — Anarchy Update
 
@@ -261,7 +321,8 @@ matrices of the current world frame. Boxes are visible through walls.
 `config/ghostclient.json` stores:
 
 - `gui_key` and the `modules` section (enabled state, keybind, every setting).
-- `settings`: theme, GUI animations, sounds, sound preset, sound volume, notifications, HUD.
+- `settings`: theme, GUI animations, sounds, sound preset, sound volume, notifications, HUD,
+  and the compatibility test profile (`compat_profile`).
 - `friends`: player names for the Player ESP friend filter.
 - `hud`: visibility and normalized position of each HUD widget.
 
@@ -276,7 +337,8 @@ com.ghostclient
 ├── ClientHooks          registers each Fabric hook exactly once
 ├── combat/              CombatManager (shared targets, action slot, conflict table), CombatProfiles
 ├── event/               EventBus, TickEvent, Render2DEvent, WorldChangeEvent, AttackEvent, ChatMessageEvent
-├── compat/              ModuleDiagnostics (session module fault log)
+├── compat/              ModuleDiagnostics, AcProfile, ActionType, CompatState, CompatMonitor,
+│                        SafeInventory (test profiles, diagnostics, safe inventory path)
 ├── module/              Module, ModuleManager, Category + combat/player/render/misc/anarchy modules
 ├── setting/             BoolSetting, NumberSetting, ModeSetting, StringSetting
 ├── notify/              Notifier (centralized chat notifications)
@@ -289,7 +351,8 @@ com.ghostclient
 ├── friends/             FriendManager (friend list)
 ├── config/              ClientSettings, ConfigManager, ProfileManager
 ├── gui/                 ClickGui (with Anarchy and Widgets categories), GuiTheme, UiIcons
-└── mixin/               WorldRendererMixin, ClientPlayerInteractionManagerMixin, ChatHudMixin
+└── mixin/               WorldRendererMixin, ClientPlayerInteractionManagerMixin,
+                         ClientPlayNetworkHandlerMixin, ChatHudMixin
 ```
 
 - **One hook per event.** `ClientHooks` registers one tick callback, one HUD element and one

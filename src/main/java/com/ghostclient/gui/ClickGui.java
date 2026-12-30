@@ -1,6 +1,9 @@
 package com.ghostclient.gui;
 
 import com.ghostclient.GhostClient;
+import com.ghostclient.compat.AcProfile;
+import com.ghostclient.compat.CompatMonitor;
+import com.ghostclient.compat.CompatState;
 import com.ghostclient.compat.ModuleDiagnostics;
 import com.ghostclient.config.ClientSettings;
 import com.ghostclient.config.ConfigManager;
@@ -58,7 +61,7 @@ public final class ClickGui extends Screen {
 		PROFILE_DELETE, FRIEND_FOCUS, FRIEND_ADD, FRIEND_REMOVE,
 		W_SELECT, W_TOGGLE, W_DRAG, W_RESIZE, W_SLIDER, W_RESET_ONE, W_RESET_ALL, W_STYLE_PREV, W_STYLE_NEXT,
 		W_ACCENT, W_SNAP, W_ANIM, W_PRESET_PREV, W_PRESET_NEXT, W_PRESET_APPLY, W_PRESET_SAVE, W_PRESET_DELETE,
-		W_PRESET_FOCUS
+		W_PRESET_FOCUS, COMPAT_PROFILE_PREV, COMPAT_PROFILE_NEXT
 	}
 
 	private record WSliderRef(Widget widget, int kind) {
@@ -1667,8 +1670,44 @@ public final class ClickGui extends Screen {
 		cy = drawWrapped(context, tr, "Theme: " + GuiTheme.getTheme().getDisplayName() + " (change it in the Theme Selector).",
 				ix, cy, iw, GuiTheme.TEXT_MUTED, alpha, offset);
 		cy = drawWrapped(context, tr, "Module diagnostics: " + ModuleDiagnostics.failureCount()
-				+ " fault(s) this session. Anarchy actions use vanilla inventory and item packets only. No anti-cheat compatibility is claimed.",
+				+ " fault(s) this session. Compatibility diagnostics log server corrections and unconfirmed actions. No bypass logic is used and no server is assumed compatible.",
 				ix, cy, iw, GuiTheme.TEXT_MUTED, alpha, offset);
+		cy += 2;
+
+		// Compatibility test controls and per-environment diagnostics, appended at the end
+		// of the existing Settings page so no existing element moves.
+		yy = dy(cy, offset);
+		GuiTheme.fill(context, ix, yy, iw, 1, GuiTheme.alpha(GuiTheme.DIVIDER, alpha));
+		cy += 10;
+		AcProfile compatProfile = clientSettings.getCompatProfile();
+		String compatLabel = compatProfile.getDisplayName();
+		narrow = iw < 160;
+		yy = dy(cy, offset);
+		valueY = narrow ? yy + 14 : yy + 8;
+		rightArrowX = ix + iw - 5;
+		valueX = rightArrowX - 7 - tr.getWidth(compatLabel);
+		leftArrowX = valueX - 11;
+		context.drawText(tr, "Compat Profile", ix, narrow ? yy : yy + 8, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+		boolean compatLeftHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, leftArrowX - 4, valueY - 5, 14, 18);
+		boolean compatRightHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, rightArrowX - 4, valueY - 5, 14, 18);
+		context.drawText(tr, "<", leftArrowX, valueY, GuiTheme.alpha(compatLeftHover ? GuiTheme.TEXT : GuiTheme.TEXT_MUTED, alpha), false);
+		context.drawText(tr, compatLabel, valueX, valueY, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+		context.drawText(tr, ">", rightArrowX, valueY, GuiTheme.alpha(compatRightHover ? GuiTheme.TEXT : GuiTheme.TEXT_MUTED, alpha), false);
+		recordDetailHit(leftArrowX - 4, valueY - 5, 14, 18, Action.COMPAT_PROFILE_PREV, null);
+		recordDetailHit(rightArrowX - 4, valueY - 5, 14, 18, Action.COMPAT_PROFILE_NEXT, null);
+		cy += narrow ? 34 : 26;
+		cy = drawWrapped(context, tr, "Private-server test profiles. A profile slows or refuses automated actions and logs corrections; it does not hide or bypass anti-cheat checks.",
+				ix, cy, iw, GuiTheme.TEXT_MUTED, alpha, offset);
+		cy += 4;
+		for (AcProfile testProfile : AcProfile.values()) {
+			if (testProfile == AcProfile.OFF) {
+				continue;
+			}
+			CompatState.Stats compatStats = CompatMonitor.stats(testProfile);
+			cy = drawWrapped(context, tr, testProfile.getDisplayName() + ": " + compatStats.actions() + " actions, "
+					+ compatStats.blocked() + " blocked, " + compatStats.unconfirmed() + " unconfirmed, "
+					+ compatStats.corrections() + " corrections", ix, cy, iw, GuiTheme.TEXT_MUTED, alpha, offset);
+		}
 		return cy + 6;
 	}
 
@@ -1830,6 +1869,8 @@ public final class ClickGui extends Screen {
 			case TOGGLE_QUICK, CLIENT_TOGGLE -> toggleClientSetting((ToggleKey) hit.data());
 			case SOUND_PRESET_PREV -> cycleSoundPreset(-1);
 			case SOUND_PRESET_NEXT -> cycleSoundPreset(1);
+			case COMPAT_PROFILE_PREV -> cycleCompatProfile(-1);
+			case COMPAT_PROFILE_NEXT -> cycleCompatProfile(1);
 			case PROFILE_FOCUS -> profileFocused = true;
 			case PROFILE_SAVE -> saveProfileFromInput();
 			case PROFILE_LOAD -> loadProfile((String) hit.data());
@@ -2327,6 +2368,11 @@ public final class ClickGui extends Screen {
 			}
 		}
 		clientSettings.setSoundPreset(presets[Math.floorMod(index + direction, presets.length)]);
+	}
+
+	private void cycleCompatProfile(int direction) {
+		clientSettings.setCompatProfile(clientSettings.getCompatProfile().next(direction));
+		CompatMonitor.setProfile(clientSettings.getCompatProfile());
 	}
 
 	private void clearTextFocus() {
