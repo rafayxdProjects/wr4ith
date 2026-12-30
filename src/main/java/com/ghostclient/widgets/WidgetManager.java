@@ -127,12 +127,9 @@ public final class WidgetManager {
 	}
 
 	public void onTick(TickEvent event) {
-		MinecraftClient client = event.client();
-		if (client.currentScreen != null) {
-			editorKey.sync(client);
-		} else if (editorKey.pollPressed(client)) {
-			client.setScreen(new WidgetEditorScreen(this));
-		}
+		// Widgets are managed in the Widgets category of the original WR4ITH GUI. There is
+		// no separate widget screen, so this tick only saves pending changes.
+		editorKey.sync(event.client());
 		if (dirty && System.currentTimeMillis() - dirtyAt >= SAVE_DELAY_MS) {
 			saveNow();
 		}
@@ -144,7 +141,7 @@ public final class WidgetManager {
 		if (client.player == null || client.world == null) {
 			return;
 		}
-		if (client.currentScreen instanceof ClickGui || client.currentScreen instanceof WidgetEditorScreen) {
+		if (client.currentScreen instanceof ClickGui) {
 			return;
 		}
 		if (ghost.getClientSettings() != null && !ghost.getClientSettings().isHudEnabled()) {

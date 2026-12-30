@@ -1,11 +1,19 @@
 package com.ghostclient.module;
 
+import com.ghostclient.compat.ModuleDiagnostics;
 import com.ghostclient.event.AttackEvent;
 import com.ghostclient.event.ChatMessageEvent;
 import com.ghostclient.event.EventBus;
 import com.ghostclient.event.Render2DEvent;
 import com.ghostclient.event.TickEvent;
 import com.ghostclient.event.WorldChangeEvent;
+import com.ghostclient.module.anarchy.BurrowEspModule;
+import com.ghostclient.module.anarchy.ElytraUtilitiesModule;
+import com.ghostclient.module.anarchy.EntityAlertsModule;
+import com.ghostclient.module.anarchy.InventoryUtilitiesModule;
+import com.ghostclient.module.anarchy.PortalEspModule;
+import com.ghostclient.module.anarchy.TrajectoryModule;
+import com.ghostclient.module.anarchy.WorldInformationModule;
 import com.ghostclient.module.combat.AntiSurroundModule;
 import com.ghostclient.module.combat.AutoAnchorModule;
 import com.ghostclient.module.combat.AutoArmorModule;
@@ -71,14 +79,12 @@ public final class ModuleManager {
 		register(new KillAuraModule());
 		register(new AutoGgModule());
 		register(new HitSoundModule());
-		register(new AutoTotemModule());
 		register(new AutoArmorModule());
 		register(new CombatNotificationsModule());
 		register(new CombatStatisticsModule());
 		register(new AutoCrystalModule());
 		register(new AutoAnchorModule());
 		register(new BedAuraModule());
-		register(new SurroundModule());
 		register(new SelfTrapModule());
 		register(new AutoTrapModule());
 		register(new BurrowModule());
@@ -88,6 +94,17 @@ public final class ModuleManager {
 		register(new CombatTargetHudModule());
 		// Registered last so a config load lets it read the saved states of the other modules.
 		register(new CombatSuiteModule());
+		// Anarchy
+		register(new AutoTotemModule());
+		register(new ElytraUtilitiesModule());
+		register(new HoleEspModule());
+		register(new BurrowEspModule());
+		register(new SurroundModule());
+		register(new TrajectoryModule());
+		register(new EntityAlertsModule());
+		register(new PortalEspModule());
+		register(new InventoryUtilitiesModule());
+		register(new WorldInformationModule());
 		// Player
 		register(new NoFallModule());
 		// Render
@@ -96,7 +113,6 @@ public final class ModuleManager {
 		register(new PlayerEspModule());
 		register(new CrystalEspModule());
 		register(new AnchorEspModule());
-		register(new HoleEspModule());
 		register(new ItemEspModule());
 		register(new ProjectileEspModule());
 		register(new SpawnerEspModule());
@@ -231,6 +247,7 @@ public final class ModuleManager {
 	}
 
 	private void fail(Module module, String phase, RuntimeException e) {
+		ModuleDiagnostics.recordFailure(module, phase, e);
 		LOGGER.error("Module '{}' failed during {} and was disabled.", module.getName(), phase, e);
 		try {
 			module.setEnabled(false);

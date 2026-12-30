@@ -4,7 +4,8 @@ public enum Category {
 	COMBAT("Combat"),
 	PLAYER("Player"),
 	RENDER("Render"),
-	MISC("Misc");
+	MISC("Misc"),
+	ANARCHY("Anarchy");
 
 	private final String displayName;
 

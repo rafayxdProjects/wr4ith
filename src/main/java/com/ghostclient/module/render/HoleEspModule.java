@@ -52,7 +52,7 @@ public final class HoleEspModule extends Module {
 
 	public HoleEspModule() {
 		super("hole_esp", "Hole ESP", "Highlights safe holes with a blast resistant floor and walls.",
-				Category.RENDER, Keybind.NONE);
+				Category.ANARCHY, Keybind.NONE);
 	}
 
 	@Override

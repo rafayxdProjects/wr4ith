@@ -89,4 +89,5 @@ public final class ClientSettings {
 	public void setHudEnabled(boolean hudEnabled) {
 		this.hudEnabled = hudEnabled;
 	}
+
 }

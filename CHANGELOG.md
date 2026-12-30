@@ -3,6 +3,15 @@
 All versions of WR4ITH target **Minecraft 1.21.11** with the **Fabric** mod loader.
 Required: Java 21, Fabric Loader 0.18+ and Fabric API 0.141.7+1.21.11.
 
+## 1.5 — Anarchy Update
+
+- New Anarchy section in the existing WR4ITH menu: press Left Alt in game to open the menu on the Anarchy category, and press Left Alt or Esc again to close it. It uses the existing search, scrollable module list, expandable module settings and animations. No separate GUI is added. Key polling stops while any screen is open, so typing never opens it. The Right Shift menu and its keybind are unchanged.
+- New Anarchy category with 10 modules: Auto Totem, Elytra Utilities, Hole ESP, Burrow ESP, Surround, Trajectory, Entity Alerts, Portal ESP, Inventory Utilities, World Information. Auto Totem, Hole ESP and Surround moved to the Anarchy category with unchanged module ids and settings.
+- New modules: Elytra Utilities, Burrow ESP, Trajectory, Entity Alerts, Portal ESP, Inventory Utilities, World Information. Each has settings, cleanup on disable and world change, and safe local actions.
+- Original GUI: new Widgets category with live preview, drag move, corner resize, visibility, scale, opacity, background and position sliders, styles, accent colours, snap-to-grid, animations and layout presets. It manages FPS, Coordinates, Inventory Preview, Totem Counter and the other 12 widgets. The separate F7 widget editor screen is removed; widget management now lives in this category. The old Editor page still edits the old simple HUD widgets.
+- Added session diagnostics (`compat/ModuleDiagnostics`): module faults are recorded before the module is disabled and shown in the menu. Anarchy inventory actions use a minimum gap between actions and your own inventory only. No anti-cheat compatibility is claimed or tested.
+- Version 1.5, jar `wr4ith-1.5.jar`.
+
 ## 1.4.5 — Modular Widget System
 
 - New independent widget subsystem (`com.ghostclient.widgets`) with its own config file `config/ghostclient/widgets.json`. The ClickGUI, its Editor page and the menu look are not changed.

@@ -1,6 +1,7 @@
 package com.ghostclient.gui;
 
 import com.ghostclient.GhostClient;
+import com.ghostclient.compat.ModuleDiagnostics;
 import com.ghostclient.config.ClientSettings;
 import com.ghostclient.config.ConfigManager;
 import com.ghostclient.config.ProfileManager;
@@ -19,6 +20,12 @@ import com.ghostclient.setting.NumberSetting;
 import com.ghostclient.setting.Setting;
 import com.ghostclient.setting.StringSetting;
 import com.ghostclient.sound.SoundManager;
+import com.ghostclient.widgets.Widget;
+import com.ghostclient.widgets.WidgetCanvas;
+import com.ghostclient.widgets.WidgetConfig;
+import com.ghostclient.widgets.WidgetContext;
+import com.ghostclient.widgets.WidgetManager;
+import com.ghostclient.widgets.WidgetRenderer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -39,7 +46,7 @@ import org.lwjgl.glfw.GLFW;
  * panel for the selected module, similar to the reference layout.
  */
 public final class ClickGui extends Screen {
-	private enum Page { CATEGORY, EDITOR, CONFIGS, FRIENDS, SETTINGS }
+	private enum Page { CATEGORY, WIDGETS, EDITOR, CONFIGS, FRIENDS, SETTINGS }
 
 	private enum ToggleKey { ANIMATIONS, SOUNDS, NOTIFICATIONS, HUD }
 
@@ -48,7 +55,13 @@ public final class ClickGui extends Screen {
 		KEYBIND, GUI_KEYBIND, RESET_MODULE, SETTING_BOOL, MODE_PREV, MODE_NEXT, SETTING_STRING, SLIDER_START,
 		HUD_MOVE, HUD_TOGGLE, HUD_RESET, THEME_SELECT, TOGGLE_QUICK, CLIENT_TOGGLE,
 		SOUND_PRESET_PREV, SOUND_PRESET_NEXT, PROFILE_FOCUS, PROFILE_SAVE, PROFILE_LOAD,
-		PROFILE_DELETE, FRIEND_FOCUS, FRIEND_ADD, FRIEND_REMOVE
+		PROFILE_DELETE, FRIEND_FOCUS, FRIEND_ADD, FRIEND_REMOVE,
+		W_SELECT, W_TOGGLE, W_DRAG, W_RESIZE, W_SLIDER, W_RESET_ONE, W_RESET_ALL, W_STYLE_PREV, W_STYLE_NEXT,
+		W_ACCENT, W_SNAP, W_ANIM, W_PRESET_PREV, W_PRESET_NEXT, W_PRESET_APPLY, W_PRESET_SAVE, W_PRESET_DELETE,
+		W_PRESET_FOCUS
+	}
+
+	private record WSliderRef(Widget widget, int kind) {
 	}
 
 	private record Hit(int x, int y, int w, int h, Action action, Object data) {
@@ -58,6 +71,15 @@ public final class ClickGui extends Screen {
 	}
 
 	private static final Object VOLUME_SLIDER = new Object();
+	// Virtual preview size and grid of the widget layout, shared with the widget editor logic.
+	private static final int VW = 480;
+	private static final int VH = 270;
+	private static final int W_GRID = 8;
+	private static final int W_SCALE = 0;
+	private static final int W_OPACITY = 1;
+	private static final int W_BACKGROUND = 2;
+	private static final int W_POS_X = 3;
+	private static final int W_POS_Y = 4;
 	private static final int MAX_W = 920;
 	private static final int MAX_H = 520;
 	private static final int OUTER_PAD = 8;
@@ -72,6 +94,7 @@ public final class ClickGui extends Screen {
 	private final HudManager hudManager;
 	private final FriendManager friendManager;
 	private final ProfileManager profileManager;
+	private final WidgetManager widgetManager;
 	private final List<Hit> hits = new ArrayList<>();
 	private final Map<Module, Float> toggleAnims = new HashMap<>();
 
@@ -101,6 +124,27 @@ public final class ClickGui extends Screen {
 	private HudWidget dragWidget;
 	private double dragOffsetX;
 	private double dragOffsetY;
+
+	// Widgets category state.
+	private Widget selectedWidget;
+	private Widget dragWidgetNew;
+	private Widget resizeWidgetNew;
+	private WSliderRef widgetSliderDrag;
+	private double widgetDragOffsetX;
+	private double widgetDragOffsetY;
+	private double widgetSliderX1;
+	private double widgetSliderW;
+	private int wPrevX;
+	private int wPrevY;
+	private int wPrevW;
+	private int wPrevH;
+	private float wPrevScale = 1.0F;
+	private String widgetPresetInput = "";
+	private boolean widgetPresetFocused;
+	private int widgetPresetIndex;
+	private String widgetStatus = "";
+	private boolean widgetStatusError;
+	private long widgetStatusUntil;
 
 	private float openAnim;
 	private boolean closing;
@@ -148,6 +192,14 @@ public final class ClickGui extends Screen {
 	private int detailViewY;
 	private int detailViewH;
 
+	public ClickGui(Category initialCategory) {
+		this();
+		if (initialCategory != null) {
+			page = Page.CATEGORY;
+			selectedCategory = initialCategory;
+		}
+	}
+
 	public ClickGui() {
 		super(Text.literal(GhostClient.MOD_NAME + " " + GhostClient.MOD_VERSION));
 		GhostClient ghost = GhostClient.get();
@@ -158,6 +210,10 @@ public final class ClickGui extends Screen {
 		this.hudManager = ghost.getHudManager();
 		this.friendManager = ghost.getFriendManager();
 		this.profileManager = ghost.getProfileManager();
+		this.widgetManager = ghost.getWidgetManager();
+		if (widgetManager != null && !widgetManager.getWidgets().isEmpty()) {
+			selectedWidget = widgetManager.getWidgets().get(0);
+		}
 	}
 
 	@Override
@@ -203,7 +259,7 @@ public final class ClickGui extends Screen {
 		navFirstY = panelY + (compact ? 50 : 66);
 		navRowH = compact ? 21 : 27;
 		navGap = compact ? 2 : 3;
-		othersLabelY = navFirstY + 4 * (navRowH + navGap) + 8;
+		othersLabelY = navFirstY + (Category.values().length + 1) * (navRowH + navGap) + 8;
 		othersFirstY = othersLabelY + 10;
 		int navEnd = othersFirstY + 4 * (navRowH + navGap) - navGap;
 		profileY = panelY + panelH - 38;
@@ -270,11 +326,13 @@ public final class ClickGui extends Screen {
 			case PLAYER -> UiIcons.Icon.PLAYER;
 			case RENDER -> UiIcons.Icon.RENDER;
 			case MISC -> UiIcons.Icon.MISC;
+			case ANARCHY -> UiIcons.Icon.ANARCHY;
 		};
 	}
 
 	private static UiIcons.Icon pageIcon(Page page) {
 		return switch (page) {
+			case WIDGETS -> UiIcons.Icon.WIDGETS;
 			case EDITOR -> UiIcons.Icon.EDITOR;
 			case CONFIGS -> UiIcons.Icon.CONFIGS;
 			case FRIENDS -> UiIcons.Icon.FRIENDS;
@@ -285,6 +343,7 @@ public final class ClickGui extends Screen {
 
 	private static String pageTitle(Page page) {
 		return switch (page) {
+			case WIDGETS -> "Widgets";
 			case EDITOR -> "Editor";
 			case CONFIGS -> "Configs";
 			case FRIENDS -> "Friends";
@@ -318,6 +377,13 @@ public final class ClickGui extends Screen {
 					String.valueOf(moduleManager.getByCategory(category).size()), categoryIcon(category), active, hovered,
 					alpha, mouseX, mouseY, Action.NAV_CATEGORY, category);
 		}
+
+		int widgetsY = navFirstY + categories.length * (navRowH + navGap);
+		boolean widgetsActive = page == Page.WIDGETS;
+		boolean widgetsHovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, sideX + 6, widgetsY, sideW - 12, navRowH);
+		drawNavRow(context, tr, sideX + 6, widgetsY, sideW - 12, navRowH, "Widgets",
+				String.valueOf(widgetManager.getWidgets().size()), UiIcons.Icon.WIDGETS, widgetsActive, widgetsHovered,
+				alpha, mouseX, mouseY, Action.NAV_PAGE, Page.WIDGETS);
 
 		context.drawText(tr, "OTHERS", ix + 2, othersLabelY, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha * 0.85F), false);
 		Page[] pages = {Page.EDITOR, Page.CONFIGS, Page.FRIENDS, Page.SETTINGS};
@@ -401,6 +467,7 @@ public final class ClickGui extends Screen {
 				GuiTheme.alpha(GuiTheme.PANEL_BG, alpha * 0.96F), GuiTheme.alpha(GuiTheme.PANEL_BORDER, alpha));
 		switch (page) {
 			case CATEGORY -> renderCategoryCenter(context, tr, mouseX, mouseY, dt, alpha);
+			case WIDGETS -> renderWidgetsCenter(context, tr, mouseX, mouseY, dt, alpha);
 			case EDITOR -> renderEditorCenter(context, tr, mouseX, mouseY, alpha);
 			case CONFIGS -> renderConfigsCenter(context, tr, mouseX, mouseY, dt, alpha);
 			case FRIENDS -> renderFriendsCenter(context, tr, mouseX, mouseY, dt, alpha);
@@ -625,6 +692,195 @@ public final class ClickGui extends Screen {
 		context.disableScissor();
 	}
 
+	// ------------------------------------------------------------------ widgets category
+
+	private void ensureSelectedWidget() {
+		List<Widget> widgets = widgetManager.getWidgets();
+		if (widgets.isEmpty()) {
+			selectedWidget = null;
+			return;
+		}
+		if (selectedWidget == null || !widgets.contains(selectedWidget)) {
+			selectedWidget = widgets.get(0);
+		}
+	}
+
+	private void recordClippedIn(int x, int y, int w, int h, int clipX1, int clipY1, int clipX2, int clipY2,
+			Action action, Object data) {
+		if (!hitsEnabled || w <= 0 || h <= 0) {
+			return;
+		}
+		int x1 = Math.max(x, clipX1);
+		int y1 = Math.max(y, clipY1);
+		int x2 = Math.min(x + w, clipX2);
+		int y2 = Math.min(y + h, clipY2);
+		if (x2 > x1 && y2 > y1) {
+			hits.add(new Hit(x1, y1, x2 - x1, y2 - y1, action, data));
+		}
+	}
+
+	private void renderWidgetsCenter(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float dt, float alpha) {
+		ensureSelectedWidget();
+		WidgetConfig config = widgetManager.getConfig();
+		int accent = WidgetRenderer.accent(config.getAccentIndex());
+		List<Widget> widgets = widgetManager.getWidgets();
+
+		/** Live HUD preview. Positions use the same normalized layout as the real HUD. */
+		previewX = listX;
+		previewY = listY;
+		previewW = listW;
+		previewH = Math.max(64, Math.round(listH * 0.40F));
+		GuiTheme.roundedBox(context, previewX, previewY, previewW, previewH, 8,
+				GuiTheme.alpha(GuiTheme.PREVIEW_BG, alpha * 0.95F), GuiTheme.alpha(GuiTheme.BORDER, alpha));
+		float scale = Math.min((previewW - 8) / (float) VW, (previewH - 8) / (float) VH);
+		if (scale > 0.0F) {
+			wPrevScale = scale;
+			wPrevW = Math.max(1, Math.round(VW * scale));
+			wPrevH = Math.max(1, Math.round(VH * scale));
+			wPrevX = previewX + (previewW - wPrevW) / 2;
+			wPrevY = previewY + (previewH - wPrevH) / 2;
+			context.enableScissor(wPrevX, wPrevY, wPrevX + wPrevW, wPrevY + wPrevH);
+			GuiTheme.fill(context, wPrevX, wPrevY, wPrevW, wPrevH, GuiTheme.alpha(0xFF0C0E13, alpha));
+			int bands = 6;
+			int bandH = Math.max(1, Math.round(wPrevH * 0.42F / bands));
+			for (int i = 0; i < bands; i++) {
+				int color = GuiTheme.lerp(0xFF172030, 0xFF0C0E13, (i + 1) / (float) bands);
+				GuiTheme.fill(context, wPrevX, wPrevY + i * bandH, wPrevW, Math.min(wPrevH, (i + 1) * bandH),
+						GuiTheme.alpha(color, alpha));
+			}
+			if (config.isSnapToGrid()) {
+				int gridVirtual = W_GRID;
+				while (gridVirtual * scale < 5.0F) {
+					gridVirtual *= 2;
+				}
+				int gridColor = GuiTheme.alpha(0xFFFFFFFF, 0.045F * alpha);
+				for (int gx = gridVirtual; gx < VW; gx += gridVirtual) {
+					int px = wPrevX + Math.round(gx * scale);
+					GuiTheme.fill(context, px, wPrevY, 1, wPrevH, gridColor);
+				}
+				for (int gy = gridVirtual; gy < VH; gy += gridVirtual) {
+					int py = wPrevY + Math.round(gy * scale);
+					GuiTheme.fill(context, wPrevX, py, wPrevW, 1, gridColor);
+				}
+			}
+
+			WidgetContext widgetContext = new WidgetContext(MinecraftClient.getInstance(), tr, true, dt,
+					config.isAnimations(), accent);
+			int selX = 0;
+			int selY = 0;
+			int selW = 0;
+			int selH = 0;
+			boolean selectedVisible = false;
+			for (Widget widget : widgets) {
+				widget.updateAppear(dt, config.isAnimations());
+				widget.update(widgetContext);
+				if (widget.getWidth() <= 0 || widget.getHeight() <= 0) {
+					continue;
+				}
+				float wScale = widget.getScale();
+				double scaledW = widget.getWidth() * wScale;
+				double scaledH = widget.getHeight() * wScale;
+				double virtualX = Math.round(widget.getX() * Math.max(0.0, VW - scaledW));
+				double virtualY = Math.round(widget.getY() * Math.max(0.0, VH - scaledH));
+				float fx = wPrevX + (float) (virtualX * scale);
+				float fy = wPrevY + (float) (virtualY * scale);
+				int bx = Math.round(fx);
+				int by = Math.round(fy);
+				int bw = Math.max(1, Math.round((float) (scaledW * scale)));
+				int bh = Math.max(1, Math.round((float) (scaledH * scale)));
+				float wAlpha = widget.isEnabled() ? widget.getOpacity() * widget.getAppear()
+						: Math.min(0.34F, widget.getOpacity() * 0.4F);
+				context.getMatrices().pushMatrix();
+				context.getMatrices().translate(fx, fy);
+				context.getMatrices().scale(scale * wScale, scale * wScale);
+				widget.draw(new WidgetCanvas(context, tr, config.getStyle(), accent, wAlpha, widget.getBackground()));
+				context.getMatrices().popMatrix();
+				recordClippedIn(bx, by, bw, bh, wPrevX, wPrevY, wPrevX + wPrevW, wPrevY + wPrevH, Action.W_DRAG, widget);
+				if (widget == selectedWidget) {
+					selectedVisible = true;
+					selX = bx;
+					selY = by;
+					selW = bw;
+					selH = bh;
+				}
+			}
+			if (selectedWidget != null && selectedVisible) {
+				int outline = GuiTheme.alpha(accent, 0.9F * alpha);
+				GuiTheme.outline(context, selX - 1, selY - 1, selW + 2, selH + 2, outline);
+				int hs = 6;
+				int hx = selX + selW - hs;
+				int hy = selY + selH - hs;
+				GuiTheme.roundedFill(context, hx, hy, hs, hs, 1, GuiTheme.alpha(0xFF0C0E12, 0.9F * alpha));
+				GuiTheme.roundedFill(context, hx + 1, hy + 1, hs - 2, hs - 2, 1, GuiTheme.alpha(accent, alpha));
+				recordClippedIn(selX, selY, selW, selH, wPrevX, wPrevY, wPrevX + wPrevW, wPrevY + wPrevH,
+						Action.W_DRAG, selectedWidget);
+				recordClippedIn(hx - 3, hy - 3, hs + 6, hs + 6, wPrevX, wPrevY, wPrevX + wPrevW, wPrevY + wPrevH,
+						Action.W_RESIZE, selectedWidget);
+			}
+			context.disableScissor();
+		}
+
+		/** Scrollable widget list under the preview: toggle and select. */
+		int wlY = previewY + previewH + 6;
+		int wlH = Math.max(16, listY + listH - wlY);
+		int rowH = 22;
+		int rowGap = 3;
+		double contentHeight = widgets.isEmpty() ? 0 : widgets.size() * (rowH + rowGap) - rowGap;
+		updateCenterScroll(contentHeight, wlH, dt);
+		context.enableScissor(listX, wlY, listX + listW, wlY + wlH);
+		for (int i = 0; i < widgets.size(); i++) {
+			Widget widget = widgets.get(i);
+			int y = wlY + i * (rowH + rowGap) - (int) Math.round(scroll);
+			if (y + rowH < wlY || y > wlY + wlH) {
+				continue;
+			}
+			boolean selected = widget == selectedWidget;
+			boolean hovered = hitsEnabled && GuiTheme.inside(mouseX, mouseY, listX, y, listW, rowH);
+			int bg = selected ? GuiTheme.CARD_HOVER : GuiTheme.lerp(GuiTheme.CARD_BG, GuiTheme.CARD_HOVER, hovered ? 0.4F : 0.0F);
+			int border = selected ? GuiTheme.lerp(GuiTheme.BORDER, accent, 0.65F) : GuiTheme.BORDER;
+			GuiTheme.roundedBox(context, listX, y, listW, rowH, 6,
+					GuiTheme.alpha(bg, alpha * 0.97F), GuiTheme.alpha(border, alpha));
+			GuiTheme.drawSwitch(context, listX + 8, y + (rowH - 12) / 2, 24, 12, widget.isEnabled() ? 1.0F : 0.0F, alpha);
+			int textMax = listW - 40 - (listW >= 210 ? 56 : 6);
+			String name = trim(tr, widget.getName(), textMax);
+			context.drawText(tr, name, listX + 38, y + (rowH - tr.fontHeight) / 2,
+					GuiTheme.alpha(widget.isEnabled() ? GuiTheme.TEXT : GuiTheme.TEXT_DIM, alpha), false);
+			if (listW >= 210) {
+				String category = widget.getCategory().getDisplayName();
+				context.drawText(tr, category, listX + listW - 8 - tr.getWidth(category), y + (rowH - tr.fontHeight) / 2,
+						GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+			}
+			recordClippedIn(listX, y, listW, rowH, listX, wlY, listX + listW, wlY + wlH, Action.W_SELECT, widget);
+			recordClippedIn(listX + 3, y, 36, rowH, listX, wlY, listX + listW, wlY + wlH, Action.W_TOGGLE, widget);
+		}
+		context.disableScissor();
+		if (scrollMax > 0.5) {
+			int trackX = listX + listW + 3;
+			GuiTheme.fill(context, trackX, wlY, 2, wlH, GuiTheme.alpha(GuiTheme.DIVIDER, alpha));
+			double contentH = scrollMax + wlH;
+			float visibleFraction = (float) Math.min(1.0, wlH / contentH);
+			int thumbH = Math.max(16, Math.round(wlH * visibleFraction));
+			int thumbY = wlY + (int) Math.round((wlH - thumbH) * (scroll / scrollMax));
+			GuiTheme.fill(context, trackX, thumbY, 2, thumbH, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha));
+		}
+	}
+
+	private int drawWidgetSlider(DrawContext context, TextRenderer tr, int ix, int iw, int cy, int offset, String label,
+			String valueText, float fraction, int kind, int mouseX, int mouseY, float alpha) {
+		int yy = dy(cy, offset);
+		context.drawText(tr, label, ix, yy + 4, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+		context.drawText(tr, valueText, ix + iw - tr.getWidth(valueText), yy + 4, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+		int trackY = yy + 19;
+		GuiTheme.roundedFill(context, ix, trackY, iw, 4, 2, GuiTheme.alpha(GuiTheme.SLIDER_BG, alpha));
+		float f = Math.max(0.0F, Math.min(1.0F, fraction));
+		int fillW = Math.max(0, Math.min(iw, Math.round(iw * f)));
+		GuiTheme.roundedFill(context, ix, trackY, fillW, 4, 2, GuiTheme.alpha(GuiTheme.SLIDER_FILL, alpha));
+		GuiTheme.roundedFill(context, ix + Math.max(0, Math.min(iw - 6, fillW - 3)), trackY - 3, 6, 10, 3,
+				GuiTheme.alpha(GuiTheme.ACCENT, alpha));
+		recordDetailHit(ix, trackY - 5, iw, 16, Action.W_SLIDER, new WSliderRef(selectedWidget, kind));
+		return cy + 36;
+	}
+
 	// ------------------------------------------------------------------ config profiles page
 
 	private void renderConfigsCenter(DrawContext context, TextRenderer tr, int mouseX, int mouseY, float dt, float alpha) {
@@ -668,6 +924,272 @@ public final class ClickGui extends Screen {
 		}
 		context.disableScissor();
 		drawScrollbar(context, alpha);
+	}
+
+	private double renderWidgetsDetail(DrawContext context, TextRenderer tr, int ix, int iw, int offset,
+			int mouseX, int mouseY, float alpha) {
+		WidgetConfig config = widgetManager.getConfig();
+		int accent = WidgetRenderer.accent(config.getAccentIndex());
+		Widget widget = selectedWidget;
+		int cy = 0;
+		if (widget != null) {
+			int yy = dy(cy, offset);
+			context.drawText(tr, trim(tr, widget.getName(), iw), ix, yy, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+			cy += 13;
+			yy = dy(cy, offset);
+			String sub = widget.getCategory().getDisplayName() + "  |  " + (widget.isEnabled() ? "Visible" : "Hidden");
+			context.drawText(tr, trim(tr, sub, iw), ix, yy, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+			cy += 12;
+			cy = drawWrapped(context, tr, widget.getDescription(), ix, cy, iw, GuiTheme.TEXT_MUTED, alpha, offset) + 6;
+
+			yy = dy(cy, offset);
+			context.drawText(tr, "Visible", ix, yy + 7, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+			GuiTheme.drawSwitch(context, ix + iw - 28, yy + 6, 28, 14, widget.isEnabled() ? 1.0F : 0.0F, alpha);
+			recordDetailHit(ix, yy, iw, 26, Action.W_TOGGLE, widget);
+			cy += 28;
+
+			cy = drawWidgetSlider(context, tr, ix, iw, cy, offset, "Scale", formatWidgetScale(widget.getScale()),
+					(widget.getScale() - 0.5F) / 2.0F, W_SCALE, mouseX, mouseY, alpha);
+			cy = drawWidgetSlider(context, tr, ix, iw, cy, offset, "Opacity", Math.round(widget.getOpacity() * 100.0) + "%",
+					(widget.getOpacity() - 0.10F) / 0.90F, W_OPACITY, mouseX, mouseY, alpha);
+			cy = drawWidgetSlider(context, tr, ix, iw, cy, offset, "Background", Math.round(widget.getBackground() * 100.0) + "%",
+					widget.getBackground(), W_BACKGROUND, mouseX, mouseY, alpha);
+			cy = drawWidgetSlider(context, tr, ix, iw, cy, offset, "Position X", Math.round(widget.getX() * 100.0) + "%",
+					(float) widget.getX(), W_POS_X, mouseX, mouseY, alpha);
+			cy = drawWidgetSlider(context, tr, ix, iw, cy, offset, "Position Y", Math.round(widget.getY() * 100.0) + "%",
+					(float) widget.getY(), W_POS_Y, mouseX, mouseY, alpha);
+
+			int gap = 5;
+			int bw = (iw - gap) / 2;
+			int bh = 20;
+			yy = dy(cy, offset);
+			boolean hoverOne = hitsEnabled && GuiTheme.inside(mouseX, mouseY, ix, yy, bw, bh);
+			boolean hoverAll = hitsEnabled && GuiTheme.inside(mouseX, mouseY, ix + bw + gap, yy, iw - bw - gap, bh);
+			drawSmallButton(context, tr, "Reset", ix, yy, bw, bh, hoverOne, false, alpha);
+			drawSmallButton(context, tr, "Reset All", ix + bw + gap, yy, iw - bw - gap, bh, hoverAll, false, alpha);
+			recordDetailHit(ix, yy, bw, bh, Action.W_RESET_ONE, null);
+			recordDetailHit(ix + bw + gap, yy, iw - bw - gap, bh, Action.W_RESET_ALL, null);
+			cy += 26;
+		}
+
+		int yy = dy(cy, offset);
+		GuiTheme.fill(context, ix, yy, iw, 1, GuiTheme.alpha(GuiTheme.DIVIDER, alpha));
+		cy += 9;
+		yy = dy(cy, offset);
+		context.drawText(tr, "APPEARANCE", ix, yy, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha * 0.85F), false);
+		cy += 13;
+
+		// Style cycler.
+		yy = dy(cy, offset);
+		int boxH = 20;
+		int boxW = Math.min(104, Math.max(66, iw / 2 + 8));
+		int boxX = ix + iw - boxW;
+		context.drawText(tr, "Style", ix, yy + 6, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+		GuiTheme.roundedBox(context, boxX, yy, boxW, boxH, 6, GuiTheme.alpha(GuiTheme.KEYBIND_BG, alpha * 0.96F),
+				GuiTheme.alpha(GuiTheme.BORDER, alpha));
+		boolean prevHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, boxX, yy, 14, boxH);
+		boolean nextHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, boxX + boxW - 14, yy, 14, boxH);
+		context.drawText(tr, "<", boxX + 4, yy + 6, GuiTheme.alpha(prevHover ? GuiTheme.TEXT : GuiTheme.TEXT_MUTED, alpha), false);
+		context.drawText(tr, ">", boxX + boxW - 9, yy + 6, GuiTheme.alpha(nextHover ? GuiTheme.TEXT : GuiTheme.TEXT_MUTED, alpha), false);
+		String styleName = trim(tr, config.getStyle().getDisplayName(), boxW - 26);
+		context.drawText(tr, styleName, boxX + (boxW - tr.getWidth(styleName)) / 2, yy + 6,
+				GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+		recordDetailHit(boxX, yy, 14, boxH, Action.W_STYLE_PREV, null);
+		recordDetailHit(boxX + boxW - 14, yy, 14, boxH, Action.W_STYLE_NEXT, null);
+		cy += 26;
+
+		// Accent swatches.
+		yy = dy(cy, offset);
+		context.drawText(tr, "Accent", ix, yy + 1, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+		int swatch = 9;
+		int swGap = 4;
+		int swatches = WidgetRenderer.ACCENT_NAMES.length;
+		int totalSw = swatches * swatch + (swatches - 1) * swGap;
+		int swStart = ix + iw - totalSw;
+		for (int i = 0; i < swatches; i++) {
+			int sx = swStart + i * (swatch + swGap);
+			if (i == config.getAccentIndex()) {
+				GuiTheme.roundedFill(context, sx - 2, yy - 2, swatch + 4, swatch + 4, 3,
+						GuiTheme.alpha(GuiTheme.TEXT, 0.75F * alpha));
+			}
+			GuiTheme.roundedFill(context, sx, yy, swatch, swatch, 2, GuiTheme.alpha(WidgetRenderer.accent(i), alpha));
+			recordDetailHit(sx - 2, yy - 3, swatch + 4, swatch + 6, Action.W_ACCENT, i);
+		}
+		cy += 19;
+
+		// Snap and animation switches.
+		yy = dy(cy, offset);
+		context.drawText(tr, "Snap to Grid", ix, yy + 7, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+		GuiTheme.drawSwitch(context, ix + iw - 28, yy + 6, 28, 14, config.isSnapToGrid() ? 1.0F : 0.0F, alpha);
+		recordDetailHit(ix, yy, iw, 26, Action.W_SNAP, null);
+		cy += 27;
+		yy = dy(cy, offset);
+		context.drawText(tr, "Animations", ix, yy + 7, GuiTheme.alpha(GuiTheme.TEXT_DIM, alpha), false);
+		GuiTheme.drawSwitch(context, ix + iw - 28, yy + 6, 28, 14, config.isAnimations() ? 1.0F : 0.0F, alpha);
+		recordDetailHit(ix, yy, iw, 26, Action.W_ANIM, null);
+		cy += 30;
+
+		yy = dy(cy, offset);
+		GuiTheme.fill(context, ix, yy, iw, 1, GuiTheme.alpha(GuiTheme.DIVIDER, alpha));
+		cy += 8;
+		yy = dy(cy, offset);
+		context.drawText(tr, "LAYOUT PRESETS", ix, yy, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha * 0.85F), false);
+		cy += 13;
+
+		List<String> presetNames = widgetManager.getPresetNames();
+		if (widgetPresetIndex >= presetNames.size()) {
+			widgetPresetIndex = 0;
+		}
+		if (widgetPresetIndex < 0) {
+			widgetPresetIndex = Math.max(0, presetNames.size() - 1);
+		}
+		String presetName = presetNames.isEmpty() ? "-" : presetNames.get(widgetPresetIndex);
+		yy = dy(cy, offset);
+		int pArrow = 16;
+		GuiTheme.roundedBox(context, ix, yy, pArrow, boxH, 6, GuiTheme.alpha(GuiTheme.KEYBIND_BG, alpha * 0.96F),
+				GuiTheme.alpha(GuiTheme.BORDER, alpha));
+		GuiTheme.roundedBox(context, ix + iw - pArrow, yy, pArrow, boxH, 6, GuiTheme.alpha(GuiTheme.KEYBIND_BG, alpha * 0.96F),
+				GuiTheme.alpha(GuiTheme.BORDER, alpha));
+		GuiTheme.roundedBox(context, ix + pArrow + 4, yy, Math.max(8, iw - pArrow * 2 - 8), boxH, 6,
+				GuiTheme.alpha(GuiTheme.SEARCH_BG, alpha * 0.96F), GuiTheme.alpha(GuiTheme.BORDER, alpha));
+		boolean pPrev = hitsEnabled && GuiTheme.inside(mouseX, mouseY, ix, yy, pArrow, boxH);
+		boolean pNext = hitsEnabled && GuiTheme.inside(mouseX, mouseY, ix + iw - pArrow, yy, pArrow, boxH);
+		context.drawText(tr, "<", ix + 4, yy + 6, GuiTheme.alpha(pPrev ? GuiTheme.TEXT : GuiTheme.TEXT_MUTED, alpha), false);
+		context.drawText(tr, ">", ix + iw - 9, yy + 6, GuiTheme.alpha(pNext ? GuiTheme.TEXT : GuiTheme.TEXT_MUTED, alpha), false);
+		String presetShown = trim(tr, presetName + (widgetManager.isBuiltinPreset(presetName) ? " (built-in)" : ""),
+				iw - pArrow * 2 - 16);
+		context.drawText(tr, presetShown, ix + (iw - tr.getWidth(presetShown)) / 2, yy + 6,
+				GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+		recordDetailHit(ix, yy, pArrow, boxH, Action.W_PRESET_PREV, null);
+		recordDetailHit(ix + iw - pArrow, yy, pArrow, boxH, Action.W_PRESET_NEXT, null);
+		cy += 26;
+
+		int btnGap = 4;
+		int b1 = (iw - btnGap * 2) / 3;
+		int b3 = iw - btnGap * 2 - b1 * 2;
+		yy = dy(cy, offset);
+		boolean applyHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, ix, yy, b1, boxH);
+		boolean saveHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, ix + b1 + btnGap, yy, b1, boxH);
+		boolean deleteHover = hitsEnabled && GuiTheme.inside(mouseX, mouseY, ix + (b1 + btnGap) * 2, yy, b3, boxH);
+		drawSmallButton(context, tr, "Apply", ix, yy, b1, boxH, applyHover, false, alpha);
+		drawSmallButton(context, tr, "Save", ix + b1 + btnGap, yy, b1, boxH, saveHover, false, alpha);
+		drawSmallButton(context, tr, "Delete", ix + (b1 + btnGap) * 2, yy, b3, boxH, deleteHover, true, alpha);
+		recordDetailHit(ix, yy, b1, boxH, Action.W_PRESET_APPLY, null);
+		recordDetailHit(ix + b1 + btnGap, yy, b1, boxH, Action.W_PRESET_SAVE, null);
+		recordDetailHit(ix + (b1 + btnGap) * 2, yy, b3, boxH, Action.W_PRESET_DELETE, null);
+		cy += 26;
+
+		yy = dy(cy, offset);
+		int inputH = 20;
+		GuiTheme.roundedBox(context, ix, yy, iw, inputH, 6,
+				GuiTheme.alpha(widgetPresetFocused ? GuiTheme.KEYBIND_ACTIVE : GuiTheme.SEARCH_BG, alpha * 0.96F),
+				GuiTheme.alpha(widgetPresetFocused ? GuiTheme.ACCENT : GuiTheme.BORDER, alpha));
+		int inputTextY = yy + (inputH - tr.fontHeight) / 2;
+		if (widgetPresetInput.isEmpty()) {
+			context.drawText(tr, "Preset name", ix + 5, inputTextY, GuiTheme.alpha(GuiTheme.TEXT_MUTED, alpha), false);
+		} else {
+			String shown = tail(tr, widgetPresetInput, iw - 10);
+			context.drawText(tr, shown, ix + 5, inputTextY, GuiTheme.alpha(GuiTheme.TEXT, alpha), false);
+		}
+		if (widgetPresetFocused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
+			int caretX = ix + 5 + (widgetPresetInput.isEmpty() ? 0 : tr.getWidth(tail(tr, widgetPresetInput, iw - 10))) + 1;
+			GuiTheme.fill(context, caretX, yy + 4, 1, inputH - 8, GuiTheme.alpha(GuiTheme.ACCENT, alpha));
+		}
+		recordDetailHit(ix, yy, iw, inputH, Action.W_PRESET_FOCUS, null);
+		cy += 26;
+
+		String live = liveWidgetStatus();
+		if (!live.isEmpty()) {
+			cy = drawWrapped(context, tr, live, ix, cy, iw, widgetStatusError ? GuiTheme.DANGER : GuiTheme.ONLINE, alpha, offset) + 4;
+		}
+		cy = drawWrapped(context, tr, "Widgets save to config/ghostclient/widgets.json. The old HUD widgets stay on the Editor page.",
+				ix, cy, iw, GuiTheme.TEXT_MUTED, alpha, offset);
+		return cy + 6;
+	}
+
+	private static String formatWidgetScale(float scale) {
+		return String.format(Locale.ROOT, "%.2fx", scale);
+	}
+
+	private void setWidgetStatus(String message, boolean error) {
+		widgetStatus = message;
+		widgetStatusError = error;
+		widgetStatusUntil = System.currentTimeMillis() + 4000L;
+	}
+
+	private String liveWidgetStatus() {
+		if (widgetStatus == null || widgetStatus.isEmpty() || System.currentTimeMillis() >= widgetStatusUntil) {
+			return "";
+		}
+		return widgetStatus;
+	}
+
+	private void applyWidgetSlider(WSliderRef ref, double rawFraction) {
+		float fraction = (float) Math.max(0.0, Math.min(1.0, rawFraction));
+		Widget widget = ref.widget();
+		switch (ref.kind()) {
+			case W_SCALE -> widget.setScale(0.5F + fraction * 2.0F);
+			case W_OPACITY -> widget.setOpacity(0.10F + fraction * 0.90F);
+			case W_BACKGROUND -> widget.setBackground(fraction);
+			case W_POS_X -> widget.setX(fraction);
+			case W_POS_Y -> widget.setY(fraction);
+			default -> {
+			}
+		}
+		widgetManager.markDirty();
+	}
+
+	private void cycleWidgetPreset(int direction) {
+		List<String> names = widgetManager.getPresetNames();
+		if (names.isEmpty()) {
+			return;
+		}
+		widgetPresetIndex = Math.floorMod(widgetPresetIndex + direction, names.size());
+	}
+
+	private String currentWidgetPresetName() {
+		List<String> names = widgetManager.getPresetNames();
+		if (names.isEmpty()) {
+			return null;
+		}
+		widgetPresetIndex = Math.max(0, Math.min(names.size() - 1, widgetPresetIndex));
+		return names.get(widgetPresetIndex);
+	}
+
+	private void saveWidgetPresetFromInput() {
+		String name = sanitizeWidgetPresetName(widgetPresetInput);
+		if (name.isEmpty()) {
+			setWidgetStatus("Enter a preset name first.", true);
+			return;
+		}
+		if (widgetManager.isBuiltinPreset(name)) {
+			setWidgetStatus("That name is reserved for a built-in preset.", true);
+			return;
+		}
+		boolean existed = widgetManager.getPreset(name) != null;
+		if (widgetManager.saveUserPreset(name)) {
+			widgetPresetInput = name;
+			widgetPresetFocused = false;
+			List<String> names = widgetManager.getPresetNames();
+			widgetPresetIndex = Math.max(0, names.indexOf(name));
+			setWidgetStatus((existed ? "Updated" : "Saved") + " preset: " + name, false);
+		} else {
+			setWidgetStatus("Could not save the preset.", true);
+		}
+	}
+
+	private static String sanitizeWidgetPresetName(String raw) {
+		if (raw == null) {
+			return "";
+		}
+		StringBuilder builder = new StringBuilder();
+		for (int i = 0; i < raw.length() && builder.length() < 20; i++) {
+			char c = raw.charAt(i);
+			if (Character.isLetterOrDigit(c) || c == ' ' || c == '_' || c == '-') {
+				builder.append(c);
+			}
+		}
+		return builder.toString().trim();
 	}
 
 	// ------------------------------------------------------------------ friend manager page
@@ -796,6 +1318,7 @@ public final class ClickGui extends Screen {
 			return selectedModule == null ? "Module Details" : selectedModule.getName();
 		}
 		return switch (page) {
+			case WIDGETS -> "Widgets";
 			case EDITOR -> "HUD Editor";
 			case CONFIGS -> "Config Profiles";
 			case FRIENDS -> "Friend Manager";
@@ -824,6 +1347,7 @@ public final class ClickGui extends Screen {
 		context.enableScissor(detailX + 2, detailViewY, detailX + detailW - 2, detailViewY + detailViewH);
 		double contentHeight = switch (page) {
 			case CATEGORY -> renderModuleDetail(context, tr, ix, iw, offset, mouseX, mouseY, alpha);
+			case WIDGETS -> renderWidgetsDetail(context, tr, ix, iw, offset, mouseX, mouseY, alpha);
 			case EDITOR -> renderEditorDetail(context, tr, ix, iw, offset, mouseX, mouseY, alpha);
 			case CONFIGS -> renderConfigsDetail(context, tr, ix, iw, offset, mouseX, mouseY, alpha);
 			case FRIENDS -> renderFriendsDetail(context, tr, ix, iw, offset, mouseX, mouseY, alpha);
@@ -1142,6 +1666,9 @@ public final class ClickGui extends Screen {
 
 		cy = drawWrapped(context, tr, "Theme: " + GuiTheme.getTheme().getDisplayName() + " (change it in the Theme Selector).",
 				ix, cy, iw, GuiTheme.TEXT_MUTED, alpha, offset);
+		cy = drawWrapped(context, tr, "Module diagnostics: " + ModuleDiagnostics.failureCount()
+				+ " fault(s) this session. Anarchy actions use vanilla inventory and item packets only. No anti-cheat compatibility is claimed.",
+				ix, cy, iw, GuiTheme.TEXT_MUTED, alpha, offset);
 		return cy + 6;
 	}
 
@@ -1236,7 +1763,11 @@ public final class ClickGui extends Screen {
 		}
 		clearTextFocus();
 		stopStringEdit();
+		widgetPresetFocused = false;
 		dragWidget = null;
+		dragWidgetNew = null;
+		resizeWidgetNew = null;
+		widgetSliderDrag = null;
 		dragSliderKind = 0;
 		dragNumberSetting = null;
 
@@ -1310,6 +1841,104 @@ public final class ClickGui extends Screen {
 					setFriendStatus("Removed from friends.", false);
 				}
 			}
+			case W_SELECT -> {
+				selectedWidget = (Widget) hit.data();
+				detailTargetScroll = 0.0;
+				detailScroll = 0.0;
+			}
+			case W_TOGGLE -> {
+				Widget widget = (Widget) hit.data();
+				widget.setEnabled(!widget.isEnabled());
+				widgetManager.markDirty();
+			}
+			case W_DRAG -> {
+				Widget widget = (Widget) hit.data();
+				selectedWidget = widget;
+				dragWidgetNew = widget;
+				double scale = Math.max(0.0001F, wPrevScale);
+				double virtualX = (mouseX - wPrevX) / scale;
+				double virtualY = (mouseY - wPrevY) / scale;
+				double scaledW = widget.getWidth() * widget.getScale();
+				double scaledH = widget.getHeight() * widget.getScale();
+				widgetDragOffsetX = virtualX - widget.getX() * Math.max(0.0, VW - scaledW);
+				widgetDragOffsetY = virtualY - widget.getY() * Math.max(0.0, VH - scaledH);
+			}
+			case W_RESIZE -> {
+				Widget widget = (Widget) hit.data();
+				selectedWidget = widget;
+				resizeWidgetNew = widget;
+			}
+			case W_SLIDER -> {
+				WSliderRef ref = (WSliderRef) hit.data();
+				selectedWidget = ref.widget();
+				widgetSliderDrag = ref;
+				widgetSliderX1 = hit.x();
+				widgetSliderW = hit.w();
+				applyWidgetSlider(ref, (mouseX - hit.x()) / Math.max(1.0, hit.w()));
+			}
+			case W_RESET_ONE -> {
+				if (selectedWidget != null) {
+					selectedWidget.reset();
+					widgetManager.markDirty();
+					setWidgetStatus("Widget reset to defaults.", false);
+				}
+			}
+			case W_RESET_ALL -> {
+				for (Widget widget : widgetManager.getWidgets()) {
+					widget.reset();
+				}
+				widgetManager.markDirty();
+				setWidgetStatus("All widgets reset to defaults.", false);
+			}
+			case W_STYLE_PREV -> {
+				widgetManager.getConfig().setStyle(widgetManager.getConfig().getStyle().next(-1));
+				widgetManager.markDirty();
+			}
+			case W_STYLE_NEXT -> {
+				widgetManager.getConfig().setStyle(widgetManager.getConfig().getStyle().next(1));
+				widgetManager.markDirty();
+			}
+			case W_ACCENT -> {
+				widgetManager.getConfig().setAccentIndex((Integer) hit.data());
+				widgetManager.markDirty();
+			}
+			case W_SNAP -> {
+				widgetManager.getConfig().setSnapToGrid(!widgetManager.getConfig().isSnapToGrid());
+				widgetManager.markDirty();
+			}
+			case W_ANIM -> {
+				widgetManager.getConfig().setAnimations(!widgetManager.getConfig().isAnimations());
+				widgetManager.markDirty();
+			}
+			case W_PRESET_PREV -> cycleWidgetPreset(-1);
+			case W_PRESET_NEXT -> cycleWidgetPreset(1);
+			case W_PRESET_APPLY -> {
+				String name = currentWidgetPresetName();
+				if (name != null && widgetManager.applyPreset(name)) {
+					setWidgetStatus("Applied preset: " + name, false);
+				} else {
+					setWidgetStatus("Could not apply the preset.", true);
+				}
+			}
+			case W_PRESET_SAVE -> saveWidgetPresetFromInput();
+			case W_PRESET_DELETE -> {
+				String name = currentWidgetPresetName();
+				if (name == null) {
+					setWidgetStatus("No preset selected.", true);
+				} else if (widgetManager.isBuiltinPreset(name)) {
+					setWidgetStatus("Built-in presets cannot be deleted.", true);
+				} else if (widgetManager.deleteUserPreset(name)) {
+					if (widgetPresetIndex > 0) {
+						widgetPresetIndex--;
+					}
+					setWidgetStatus("Deleted preset: " + name, false);
+				} else {
+					setWidgetStatus("Could not delete the preset.", true);
+				}
+			}
+			case W_PRESET_FOCUS -> {
+				widgetPresetFocused = true;
+			}
 			default -> {
 			}
 		}
@@ -1340,6 +1969,13 @@ public final class ClickGui extends Screen {
 
 	@Override
 	public boolean mouseReleased(Click click) {
+		boolean wasWidgetDrag = dragWidgetNew != null || resizeWidgetNew != null || widgetSliderDrag != null;
+		dragWidgetNew = null;
+		resizeWidgetNew = null;
+		widgetSliderDrag = null;
+		if (wasWidgetDrag) {
+			widgetManager.markDirty();
+		}
 		dragWidget = null;
 		dragSliderKind = 0;
 		dragNumberSetting = null;
@@ -1362,6 +1998,43 @@ public final class ClickGui extends Screen {
 			double availH = Math.max(1, previewH - wh);
 			dragWidget.setX((mouseX - dragOffsetX - previewX) / availW);
 			dragWidget.setY((mouseY - dragOffsetY - previewY) / availH);
+			return true;
+		}
+		if (dragWidgetNew != null && wPrevScale > 0.0F) {
+			double virtualX = (mouseX - wPrevX) / wPrevScale - widgetDragOffsetX;
+			double virtualY = (mouseY - wPrevY) / wPrevScale - widgetDragOffsetY;
+			double scaledW = dragWidgetNew.getWidth() * dragWidgetNew.getScale();
+			double scaledH = dragWidgetNew.getHeight() * dragWidgetNew.getScale();
+			double maxX = Math.max(0.0, VW - scaledW);
+			double maxY = Math.max(0.0, VH - scaledH);
+			if (widgetManager.getConfig().isSnapToGrid()) {
+				virtualX = Math.round(virtualX / W_GRID) * W_GRID;
+				virtualY = Math.round(virtualY / W_GRID) * W_GRID;
+			}
+			virtualX = Math.max(0.0, Math.min(maxX, virtualX));
+			virtualY = Math.max(0.0, Math.min(maxY, virtualY));
+			dragWidgetNew.setX(maxX <= 0.001 ? 0.0 : virtualX / maxX);
+			dragWidgetNew.setY(maxY <= 0.001 ? 0.0 : virtualY / maxY);
+			widgetManager.markDirty();
+			return true;
+		}
+		if (resizeWidgetNew != null && wPrevScale > 0.0F) {
+			double baseW = resizeWidgetNew.getWidth();
+			if (baseW > 0.0) {
+				double oldScaledW = baseW * resizeWidgetNew.getScale();
+				double oldMaxX = Math.max(0.0, VW - oldScaledW);
+				double anchorX = resizeWidgetNew.getX() * oldMaxX;
+				double virtualX = (mouseX - wPrevX) / wPrevScale;
+				float newScale = (float) ((virtualX - anchorX) / baseW);
+				resizeWidgetNew.setScale(newScale);
+				double newMaxX = Math.max(0.0, VW - baseW * resizeWidgetNew.getScale());
+				resizeWidgetNew.setX(newMaxX <= 0.001 ? 0.0 : anchorX / newMaxX);
+				widgetManager.markDirty();
+			}
+			return true;
+		}
+		if (widgetSliderDrag != null && widgetSliderW > 0.0) {
+			applyWidgetSlider(widgetSliderDrag, (mouseX - widgetSliderX1) / widgetSliderW);
 			return true;
 		}
 		if (dragSliderKind == 1 && dragNumberSetting != null && dragSliderW > 0.0) {
@@ -1399,6 +2072,25 @@ public final class ClickGui extends Screen {
 			return true;
 		}
 		int key = input.key();
+		if (widgetPresetFocused) {
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				saveWidgetPresetFromInput();
+				return true;
+			}
+			if (input.isEscape()) {
+				widgetPresetFocused = false;
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				widgetPresetInput = dropLast(widgetPresetInput);
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_DELETE) {
+				widgetPresetInput = "";
+				return true;
+			}
+			return true;
+		}
 		if (captureGuiKey) {
 			if (!input.isEscape()) {
 				if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
@@ -1475,7 +2167,7 @@ public final class ClickGui extends Screen {
 			}
 			return true;
 		}
-		if (input.isEscape()) {
+		if (input.isEscape() || key == KeybindManager.DEFAULT_ANARCHY_KEY) {
 			beginClose();
 			return true;
 		}
@@ -1495,6 +2187,13 @@ public final class ClickGui extends Screen {
 			return true;
 		}
 		String addition = new String(Character.toChars(codepoint));
+		if (widgetPresetFocused) {
+			if (!Character.isISOControl(codepoint) && widgetPresetInput.length() + addition.length() <= 20
+					&& (Character.isLetterOrDigit(codepoint) || codepoint == ' ' || codepoint == '_' || codepoint == '-')) {
+				widgetPresetInput += addition;
+			}
+			return true;
+		}
 		if (editSetting != null) {
 			if (!Character.isISOControl(codepoint)) {
 				String current = editSetting.getValue();
@@ -1566,6 +2265,10 @@ public final class ClickGui extends Screen {
 		dragWidget = null;
 		dragSliderKind = 0;
 		dragNumberSetting = null;
+		widgetPresetFocused = false;
+		dragWidgetNew = null;
+		resizeWidgetNew = null;
+		widgetSliderDrag = null;
 		resetScrolls();
 		hits.clear();
 	}
@@ -1582,6 +2285,10 @@ public final class ClickGui extends Screen {
 		dragWidget = null;
 		dragSliderKind = 0;
 		dragNumberSetting = null;
+		widgetPresetFocused = false;
+		dragWidgetNew = null;
+		resizeWidgetNew = null;
+		widgetSliderDrag = null;
 		resetScrolls();
 		hits.clear();
 	}
@@ -1714,6 +2421,10 @@ public final class ClickGui extends Screen {
 		clearTextFocus();
 		stopStringEdit();
 		dragWidget = null;
+		dragWidgetNew = null;
+		resizeWidgetNew = null;
+		widgetSliderDrag = null;
+		widgetPresetFocused = false;
 		dragSliderKind = 0;
 		dragNumberSetting = null;
 		if (!clientSettings.isGuiAnimations()) {
@@ -1736,9 +2447,16 @@ public final class ClickGui extends Screen {
 		clearTextFocus();
 		stopStringEdit();
 		dragWidget = null;
+		dragWidgetNew = null;
+		resizeWidgetNew = null;
+		widgetSliderDrag = null;
+		widgetPresetFocused = false;
 		dragSliderKind = 0;
 		dragNumberSetting = null;
 		hits.clear();
+		if (widgetManager != null) {
+			widgetManager.saveNow();
+		}
 		if (GhostClient.get() != null) {
 			GhostClient.get().getConfigManager().save();
 		}

@@ -41,7 +41,7 @@ public final class SurroundModule extends Module {
 	public SurroundModule() {
 		super("surround", "Surround",
 				"Places blocks around your feet and head to protect you from explosions.",
-				Category.COMBAT, Keybind.NONE);
+				Category.ANARCHY, Keybind.NONE);
 	}
 
 	static Predicate<ItemStack> blockFilter(String mode) {

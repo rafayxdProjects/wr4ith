@@ -26,7 +26,7 @@ public final class AutoTotemModule extends Module {
 	private int cooldown;
 
 	public AutoTotemModule() {
-		super("auto_totem", "Auto Totem", "Swaps a Totem of Undying into your offhand.", Category.COMBAT, Keybind.NONE);
+		super("auto_totem", "Auto Totem", "Swaps a Totem of Undying into your offhand.", Category.ANARCHY, Keybind.NONE);
 	}
 
 	@Override
