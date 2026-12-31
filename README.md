@@ -5,11 +5,9 @@
 [![Mod loader](https://img.shields.io/badge/Loader-Fabric-DBB69B)](https://fabricmc.net)
 [![License](https://img.shields.io/github/license/rafayxdProjects/wr4ith?color=4169E1)](LICENSE)
 
-A lightweight Minecraft **1.21.11 Fabric** ghost client for private testing worlds.
+A lightweight Minecraft **1.21.11 Fabric** ghost client.
 Small feature set, modular architecture, a three-panel dark menu, keybinds and a JSON config.
 
-> Use this client only in private testing environments (singleplayer or a server you own).
-> It contains no anti-cheat bypass code and never touches other players' inventories.
 
 ## Releases
 
