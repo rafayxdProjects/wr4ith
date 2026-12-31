@@ -2,6 +2,7 @@ package com.ghostclient.compat;
 
 import com.ghostclient.GhostClient;
 import com.ghostclient.module.Module;
+import com.ghostclient.module.ModuleManager;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
+import net.minecraft.client.network.PlayerListEntry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
@@ -45,7 +47,8 @@ public final class CompatMonitor {
 	private static final ThreadLocal<String> CURRENT_MODULE = new ThreadLocal<>();
 	private static final List<BlockCheck> BLOCK_CHECKS = new ArrayList<>();
 	private static final List<InventoryCheck> INVENTORY_CHECKS = new ArrayList<>();
-	private static final int CHECK_DELAY_TICKS = 8;
+	private static final List<EntityCheck> ENTITY_CHECKS = new ArrayList<>();
+	private static final MovementTracker MOVEMENT = new MovementTracker();
 	private static final int MAX_CHECKS = 64;
 	private static final double MIN_CORRECTION_DISTANCE = 0.05;
 	private static final double MAX_CORRECTION_DISTANCE = 8.0;
@@ -62,6 +65,10 @@ public final class CompatMonitor {
 			String label, long dueTick) {
 	}
 
+	private record EntityCheck(String moduleId, ClientWorld world, net.minecraft.util.math.Box box,
+			Predicate<net.minecraft.entity.Entity> expected, String label, long dueTick) {
+	}
+
 	private static ClientWorld lastWorld;
 	private static long tick;
 	private static long worldChangeTick;
@@ -74,6 +81,8 @@ public final class CompatMonitor {
 	public static void onSessionStart() {
 		BLOCK_CHECKS.clear();
 		INVENTORY_CHECKS.clear();
+		ENTITY_CHECKS.clear();
+		MOVEMENT.reset();
 		tick = 0L;
 		worldChangeTick = 0L;
 		lastWorld = null;
@@ -140,7 +149,7 @@ public final class CompatMonitor {
 			return;
 		}
 		addBlockCheck(new BlockCheck(moduleId, world, pos.toImmutable(), expected,
-				label == null ? "block action" : label, tick + CHECK_DELAY_TICKS));
+				label == null ? "block action" : label, tick + checkDelayTicks()));
 	}
 
 	/** Schedules a block confirmation check for a held block item. */
@@ -158,7 +167,21 @@ public final class CompatMonitor {
 			return;
 		}
 		addInventoryCheck(new InventoryCheck(moduleId, client.world, condition,
-				label == null ? "inventory action" : label, tick + CHECK_DELAY_TICKS));
+				label == null ? "inventory action" : label, tick + checkDelayTicks()));
+	}
+
+	/** Schedules a check that an entity matching the condition exists in the box. */
+	public static void expectEntity(ClientWorld world, net.minecraft.util.math.Box box, String label,
+			Predicate<net.minecraft.entity.Entity> expected) {
+		String moduleId = CURRENT_MODULE.get();
+		if (moduleId == null || world == null || box == null || expected == null) {
+			return;
+		}
+		if (ENTITY_CHECKS.size() >= MAX_CHECKS) {
+			ENTITY_CHECKS.remove(0);
+		}
+		ENTITY_CHECKS.add(new EntityCheck(moduleId, world, box, expected,
+				label == null ? "entity action" : label, tick + checkDelayTicks()));
 	}
 
 	private static void addBlockCheck(BlockCheck check) {
@@ -185,19 +208,35 @@ public final class CompatMonitor {
 				worldChangeTick = tick;
 				BLOCK_CHECKS.clear();
 				INVENTORY_CHECKS.clear();
+				ENTITY_CHECKS.clear();
+				STATE.resetInventoryTimer();
+				STATE.clearAllUnconfirmed();
+				MOVEMENT.onWorldChange();
+				if (world != null) {
+					logModuleStates("world change");
+				}
 				return;
 			}
 			if (world == null) {
 				BLOCK_CHECKS.clear();
 				INVENTORY_CHECKS.clear();
+				ENTITY_CHECKS.clear();
 				return;
+			}
+			ClientPlayerEntity player = client.player;
+			if (player != null) {
+				MOVEMENT.onClientTick(tick, player.getX(), player.getY(), player.getZ(), player.isOnGround(),
+						latency(client));
 			}
 			resolveBlockChecks(world);
 			resolveInventoryChecks(client, world);
+			resolveEntityChecks(world);
 		} catch (RuntimeException e) {
 			LOGGER.error("Compatibility tick failed; pending checks were cleared.", e);
 			BLOCK_CHECKS.clear();
 			INVENTORY_CHECKS.clear();
+			ENTITY_CHECKS.clear();
+			noteNetworkError("compatibility tick error: " + e.getClass().getSimpleName());
 		}
 	}
 
@@ -260,6 +299,27 @@ public final class CompatMonitor {
 		}
 	}
 
+	private static void resolveEntityChecks(ClientWorld world) {
+		Iterator<EntityCheck> iterator = ENTITY_CHECKS.iterator();
+		while (iterator.hasNext()) {
+			EntityCheck check = iterator.next();
+			if (check.world() != world) {
+				iterator.remove();
+				continue;
+			}
+			if (tick < check.dueTick()) {
+				continue;
+			}
+			iterator.remove();
+			boolean confirmed = world.getOtherEntities(null, check.box()).stream().anyMatch(check.expected());
+			if (confirmed) {
+				STATE.noteConfirmed(check.moduleId());
+			} else {
+				handleUnconfirmed(check.moduleId(), check.label() + " was not confirmed by the server");
+			}
+		}
+	}
+
 	private static void handleUnconfirmed(String moduleId, String detail) {
 		int count = STATE.noteUnconfirmed(moduleId, detail);
 		if (STATE.shouldFailSafe(moduleId)) {
@@ -284,6 +344,7 @@ public final class CompatMonitor {
 		}
 		BLOCK_CHECKS.removeIf(check -> check.moduleId().equals(moduleId));
 		INVENTORY_CHECKS.removeIf(check -> check.moduleId().equals(moduleId));
+		ENTITY_CHECKS.removeIf(check -> check.moduleId().equals(moduleId));
 		STATE.noteFailSafe(moduleId, reason + (disabled ? "; module disabled" : "; module was not enabled"));
 	}
 
@@ -311,15 +372,31 @@ public final class CompatMonitor {
 			double dy = relatives.contains(PositionFlag.Y) ? pos.y : pos.y - player.getY();
 			double dz = relatives.contains(PositionFlag.Z) ? pos.z : pos.z - player.getZ();
 			double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			if (distance < MIN_CORRECTION_DISTANCE || distance > MAX_CORRECTION_DISTANCE) {
+			float targetYaw = relatives.contains(PositionFlag.Y_ROT)
+					? player.getYaw() + change.yaw() : change.yaw();
+			float targetPitch = relatives.contains(PositionFlag.X_ROT)
+					? player.getPitch() + change.pitch() : change.pitch();
+			double rotationDelta = Math.abs(MathHelper.wrapDegrees(targetYaw - player.getYaw()))
+					+ Math.abs(targetPitch - player.getPitch());
+			if (distance > MAX_CORRECTION_DISTANCE) {
 				return;
 			}
+			if (distance < MIN_CORRECTION_DISTANCE && rotationDelta < 1.0) {
+				return;
+			}
+			int ping = latency(client);
+			MovementTracker.Correction correction = MOVEMENT.onServerPositionCorrection(tick, dx, dy, dz,
+					rotationDelta, ping);
 			String moduleId = STATE.moduleForRecentAction(System.nanoTime());
+			MovementTracker.Snapshot snapshot = MOVEMENT.snapshot();
 			STATE.noteServerCorrection(moduleId, String.format(Locale.ROOT,
-					"server position correction of %.2f blocks%s", distance,
-					moduleId == null ? "" : " after " + moduleId));
+					"server correction: position=%.2f blocks, rotation=%.1f deg, predictionDiscrepancy=%s, ground=%s, latency=%d ms, ticksSinceCorrection=%d%s",
+					correction.distance(), correction.rotationDegrees(), correction.predictionDiscrepancy(),
+					snapshot.onGround(), correction.latencyMs(), snapshot.ticksSinceCorrection(),
+					moduleId == null ? "" : ", after " + moduleId));
 		} catch (RuntimeException e) {
 			LOGGER.error("Could not record a server position correction.", e);
+			noteNetworkError("server position correction error: " + e.getClass().getSimpleName());
 		}
 	}
 
@@ -340,12 +417,117 @@ public final class CompatMonitor {
 			if (yawDelta + pitchDelta < 1.0F) {
 				return;
 			}
+			int ping = latency(client);
+			MovementTracker.Correction correction = MOVEMENT.onServerRotationCorrection(tick,
+					yawDelta + pitchDelta, ping);
 			String moduleId = STATE.moduleForRecentAction(System.nanoTime());
+			MovementTracker.Snapshot snapshot = MOVEMENT.snapshot();
 			STATE.noteServerCorrection(moduleId, String.format(Locale.ROOT,
-					"server rotation correction of %.1f degrees%s", yawDelta + pitchDelta,
-					moduleId == null ? "" : " after " + moduleId));
+					"server rotation correction: rotation=%.1f deg, predictionDiscrepancy=%s, ground=%s, latency=%d ms, ticksSinceCorrection=%d%s",
+					correction.rotationDegrees(), correction.predictionDiscrepancy(), snapshot.onGround(),
+					correction.latencyMs(), snapshot.ticksSinceCorrection(),
+					moduleId == null ? "" : ", after " + moduleId));
 		} catch (RuntimeException e) {
 			LOGGER.error("Could not record a server rotation correction.", e);
+			noteNetworkError("server rotation correction error: " + e.getClass().getSimpleName());
+		}
+	}
+
+	/** Records a combat interaction failure for the module that is ticking. */
+	public static void noteCombatFailure(String moduleId, String detail) {
+		try {
+			STATE.noteCombatFailure(moduleId == null ? CURRENT_MODULE.get() : moduleId,
+					detail == null ? "combat action failed" : detail, System.nanoTime());
+		} catch (RuntimeException e) {
+			LOGGER.error("Could not record a combat interaction failure.", e);
+		}
+	}
+
+	/** Records a network handling error without throwing into the packet path. */
+	public static void noteNetworkError(String detail) {
+		try {
+			STATE.noteNetworkError(detail == null ? "network error" : detail, System.nanoTime());
+		} catch (RuntimeException e) {
+			LOGGER.error("Could not record a network error.", e);
+		}
+	}
+
+	/** Called when a server connection is ready, before normal play. */
+	public static void onConnectionJoin() {
+		BLOCK_CHECKS.clear();
+		INVENTORY_CHECKS.clear();
+		ENTITY_CHECKS.clear();
+		STATE.resetInventoryTimer();
+		STATE.clearAllUnconfirmed();
+		MOVEMENT.onWorldChange();
+		appendLog(Instant.now() + " connection joined; pending confirmation checks cleared");
+	}
+
+	/** Called when the server connection closes; writes a final summary of this connection. */
+	public static void onConnectionDisconnect() {
+		BLOCK_CHECKS.clear();
+		INVENTORY_CHECKS.clear();
+		ENTITY_CHECKS.clear();
+		STATE.resetInventoryTimer();
+		STATE.clearAllUnconfirmed();
+		MOVEMENT.onDisconnect();
+		logSessionSummary("connection closed");
+		logModuleStates("connection closed");
+	}
+
+	/** Called once when the game client stops; writes a final session summary. */
+	public static void onSessionEnd() {
+		logSessionSummary("client stopping");
+		logModuleStates("client stopping");
+	}
+
+	private static void logSessionSummary(String reason) {
+		AcProfile profile = STATE.currentProfile();
+		CompatState.Stats stats = STATE.stats(profile);
+		appendLog(Instant.now() + " session summary (" + reason + "): profile=" + profile.getDisplayName()
+				+ ", actions=" + stats.actions() + ", blocked=" + stats.blocked()
+				+ ", unconfirmed=" + stats.unconfirmed() + ", corrections=" + stats.corrections()
+				+ ", moduleFaults=" + ModuleDiagnostics.failureCount() + ", " + MOVEMENT.describe());
+	}
+
+	private static void logModuleStates(String reason) {
+		try {
+			GhostClient ghost = GhostClient.get();
+			ModuleManager manager = ghost == null ? null : ghost.getModuleManager();
+			if (manager == null) {
+				return;
+			}
+			List<String> enabled = new ArrayList<>();
+			for (Module module : manager.getModules()) {
+				if (module.isEnabled()) {
+					enabled.add(module.getId());
+				}
+			}
+			appendLog(Instant.now() + " module state (" + reason + "): " + enabled.size() + "/"
+					+ manager.getModules().size() + " enabled"
+					+ (enabled.isEmpty() ? "" : ": " + String.join(", ", enabled)));
+		} catch (RuntimeException e) {
+			LOGGER.warn("Could not write the module state summary: {}", e.getMessage());
+		}
+	}
+
+	private static int checkDelayTicks() {
+		try {
+			return ConfirmationTiming.delayTicks(latency(MinecraftClient.getInstance()));
+		} catch (RuntimeException e) {
+			return ConfirmationTiming.BASE_DELAY_TICKS;
+		}
+	}
+
+	private static int latency(MinecraftClient client) {
+		if (client == null || client.player == null || client.getNetworkHandler() == null) {
+			return 0;
+		}
+		try {
+			PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+			return entry == null ? 0 : Math.max(0, entry.getLatency());
+		} catch (RuntimeException e) {
+			return 0;
 		}
 	}
 

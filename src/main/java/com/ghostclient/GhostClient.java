@@ -23,7 +23,7 @@ import net.minecraft.client.world.ClientWorld;
 public final class GhostClient implements ClientModInitializer {
 	public static final String MOD_ID = "ghostclient";
 	public static final String MOD_NAME = "WR4ITH";
-	public static final String MOD_VERSION = "1.6";
+	public static final String MOD_VERSION = "1.6.1";
 
 	private static GhostClient instance;
 
@@ -87,6 +87,21 @@ public final class GhostClient implements ClientModInitializer {
 
 	public static GhostClient get() {
 		return instance;
+	}
+
+	/** Called when a server connection becomes ready. */
+	public void onConnectionJoin() {
+		CompatMonitor.onConnectionJoin();
+	}
+
+	/** Called when a server connection closes. */
+	public void onConnectionDisconnect() {
+		CompatMonitor.onConnectionDisconnect();
+	}
+
+	/** Called when the game client is stopping. */
+	public void onClientStopping() {
+		CompatMonitor.onSessionEnd();
 	}
 
 	public EventBus getEventBus() {

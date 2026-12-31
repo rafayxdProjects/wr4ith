@@ -76,7 +76,7 @@ public final class AntiSurroundModule extends Module {
 					continue;
 				}
 				double distanceSq = center.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-				if (distanceSq <= bestSq) {
+				if (distanceSq <= bestSq && CombatHelper.canReachBlock(player, pos.toCenterPos())) {
 					bestSq = distanceSq;
 					best = pos;
 				}

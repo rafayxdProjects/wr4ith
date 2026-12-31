@@ -52,8 +52,15 @@ tasks.register('compatSelfTest', JavaExec) {
 	mainClass = 'com.ghostclient.compat.CompatSelfTest'
 }
 
+tasks.register('moduleAuditSelfTest', JavaExec) {
+	group = 'verification'
+	description = 'Runs the headless module init, toggle and settings audit.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.ghostclient.module.ModuleAuditSelfTest'
+}
+
 tasks.named('check') {
-	dependsOn 'compatSelfTest'
+	dependsOn 'compatSelfTest', 'moduleAuditSelfTest'
 }
 
 tasks.named('test') {

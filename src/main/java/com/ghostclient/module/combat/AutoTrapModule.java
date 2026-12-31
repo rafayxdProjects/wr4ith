@@ -72,39 +72,42 @@ public final class AutoTrapModule extends Module {
 		if (target == null) {
 			return;
 		}
-		Hand hand = CombatHelper.selectItem(player, SurroundModule.blockFilter(block.getValue()));
-		if (hand == null) {
-			return;
-		}
 		BlockPos targetPos = target.getBlockPos();
 		BlockPos selfPos = player.getBlockPos();
+		BlockPos candidate = null;
+		search:
 		for (int layer = 0; layer < 2; layer++) {
 			for (BlockPos offset : RING) {
 				BlockPos pos = targetPos.add(offset.getX(), layer, offset.getZ());
 				if (pos.equals(selfPos) || pos.equals(selfPos.up())) {
 					continue;
 				}
-				if (!CombatHelper.isReplaceable(world, pos)) {
-					continue;
+				if (CombatHelper.isReplaceable(world, pos)) {
+					candidate = pos;
+					break search;
 				}
-				if (combat != null && !combat.tryClaimAction(getId())) {
-					return;
-				}
-				// One placement attempt per delay, so no more than one interact packet is sent.
-				CombatHelper.tryPlaceAt(client, player, world, pos, hand);
-				nextActionNanos = now + delayNanos();
-				return;
 			}
 		}
-		if (trapTop.getValue()) {
+		if (candidate == null && trapTop.getValue()) {
 			BlockPos top = targetPos.up(2);
-			if (!top.equals(selfPos) && CombatHelper.isReplaceable(world, top)) {
-				if (combat != null && !combat.tryClaimAction(getId())) {
-					return;
-				}
-				CombatHelper.tryPlaceAt(client, player, world, top, hand);
+			if (!top.equals(selfPos) && !top.equals(selfPos.up()) && CombatHelper.isReplaceable(world, top)) {
+				candidate = top;
 			}
 		}
+		if (candidate == null) {
+			nextActionNanos = now + delayNanos();
+			return;
+		}
+		// Select the block only after a valid placement spot was found.
+		Hand hand = CombatHelper.selectItem(player, SurroundModule.blockFilter(block.getValue()));
+		if (hand == null) {
+			return;
+		}
+		if (combat != null && !combat.tryClaimAction(getId())) {
+			return;
+		}
+		// One placement attempt per delay, so no more than one interact packet is sent.
+		CombatHelper.tryPlaceAt(client, player, world, candidate, hand);
 		nextActionNanos = now + delayNanos();
 	}
 

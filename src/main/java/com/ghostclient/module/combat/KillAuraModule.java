@@ -2,12 +2,14 @@ package com.ghostclient.module.combat;
 
 import com.ghostclient.GhostClient;
 import com.ghostclient.combat.CombatManager;
+import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
 import com.ghostclient.setting.BoolSetting;
 import com.ghostclient.setting.ModeSetting;
 import com.ghostclient.setting.NumberSetting;
+import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
@@ -57,8 +59,14 @@ public final class KillAuraModule extends Module {
 	}
 
 	@Override
+	protected void onEnabled() {
+		nextAttackNanos = 0L;
+	}
+
+	@Override
 	protected void onDisabled() {
 		target = null;
+		nextAttackNanos = 0L;
 	}
 
 	@Override
@@ -94,6 +102,12 @@ public final class KillAuraModule extends Module {
 		if (player.getAttackCooldownProgress(0.0F) < minCooldown.getValue().floatValue()) {
 			return;
 		}
+		if (!CombatHelper.canReachEntity(player, target)) {
+			CompatMonitor.noteCombatFailure(getId(), String.format(Locale.ROOT,
+					"attack skipped: target %.2f blocks away, entity reach %.2f",
+					CombatHelper.entityReachDistance(player, target), CombatHelper.entityReach(player)));
+			return;
+		}
 
 		CombatManager combat = GhostClient.get() == null ? null : GhostClient.get().getCombatManager();
 		if (combat != null && !combat.tryClaimAction(getId())) {
@@ -108,10 +122,18 @@ public final class KillAuraModule extends Module {
 
 	private LivingEntity findTarget(ClientPlayerEntity player, ClientWorld world) {
 		CombatManager combat = GhostClient.get() == null ? null : GhostClient.get().getCombatManager();
-		if (combat != null) {
-			return combat.getTargetFor(this, player, world, range.getValue(), playersOnly.getValue());
+		LivingEntity candidate = combat != null
+				? combat.getTargetFor(this, player, world, range.getValue(), playersOnly.getValue())
+				: CombatHelper.findTarget(player, world, range.getValue(), playersOnly.getValue());
+		if (candidate == null || CombatHelper.canReachEntity(player, candidate)) {
+			return candidate;
 		}
-		return CombatHelper.findTarget(player, world, range.getValue(), playersOnly.getValue());
+		// The shared or preferred target is outside real attack reach. Use a closer reachable
+		// target this tick instead of skipping the attack, but keep the original candidate
+		// so the skipped attack is still visible in diagnostics when nothing is reachable.
+		LivingEntity fallback = CombatHelper.findReachableTarget(player, world, range.getValue(),
+				playersOnly.getValue());
+		return fallback != null ? fallback : candidate;
 	}
 
 	private void applyRotation(ClientPlayerEntity player, LivingEntity target, boolean snap) {

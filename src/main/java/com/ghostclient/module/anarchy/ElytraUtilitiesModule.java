@@ -131,7 +131,8 @@ public final class ElytraUtilitiesModule extends Module {
 		ActionResult result = client.interactionManager.interactItem(player, hand);
 		if (result.isAccepted()) {
 			player.swingHand(hand);
-			nextFireworkNanos = now + (long) (fireworkDelay.getValue() * 50_000_000.0);
 		}
+		// Keep the configured pace even when the use is not accepted, so no packet spam occurs.
+		nextFireworkNanos = now + (long) (fireworkDelay.getValue() * 50_000_000.0);
 	}
 }

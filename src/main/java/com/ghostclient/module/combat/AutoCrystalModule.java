@@ -2,6 +2,7 @@ package com.ghostclient.module.combat;
 
 import com.ghostclient.GhostClient;
 import com.ghostclient.combat.CombatManager;
+import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
@@ -28,7 +29,6 @@ import net.minecraft.util.math.Vec3d;
  * is checked against the real block state, entity space and reach before it is sent.
  */
 public final class AutoCrystalModule extends Module {
-	private static final double BREAK_REACH_SQ = 4.5 * 4.5;
 	private static final int SEARCH_RADIUS = 2;
 
 	private final NumberSetting range = addSetting(
@@ -99,7 +99,7 @@ public final class AutoCrystalModule extends Module {
 			if (!(entity instanceof EndCrystalEntity crystal) || crystal.isRemoved()) {
 				continue;
 			}
-			if (crystal.getEyePos().squaredDistanceTo(player.getEyePos()) > BREAK_REACH_SQ) {
+			if (!CombatHelper.canReachEntity(player, crystal)) {
 				continue;
 			}
 			double targetSq = crystal.squaredDistanceTo(target);
@@ -125,10 +125,6 @@ public final class AutoCrystalModule extends Module {
 
 	private void placeCrystal(MinecraftClient client, ClientPlayerEntity player, ClientWorld world,
 			LivingEntity target, CombatManager combat, long now) {
-		Hand hand = CombatHelper.selectItem(player, stack -> stack.isOf(Items.END_CRYSTAL));
-		if (hand == null) {
-			return;
-		}
 		BlockPos targetPos = target.getBlockPos();
 		Vec3d eye = player.getEyePos();
 		Vec3d targetCenter = target.getBoundingBox().getCenter();
@@ -155,7 +151,7 @@ public final class AutoCrystalModule extends Module {
 					}
 					Vec3d hitPos = new Vec3d(base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5);
 					double selfSq = eye.squaredDistanceTo(hitPos);
-					if (selfSq < safe * safe || selfSq > CombatHelper.PLACE_REACH_SQ) {
+					if (selfSq < safe * safe || !CombatHelper.canReachBlock(player, hitPos)) {
 						continue;
 					}
 					double score = hitPos.squaredDistanceTo(targetCenter);
@@ -169,6 +165,11 @@ public final class AutoCrystalModule extends Module {
 		if (bestBase == null) {
 			return;
 		}
+		// Select the crystal only after a valid base was found, so a failed search does not change the hotbar slot.
+		Hand hand = CombatHelper.selectItem(player, stack -> stack.isOf(Items.END_CRYSTAL));
+		if (hand == null) {
+			return;
+		}
 		if (combat != null && !combat.tryClaimAction(getId())) {
 			return;
 		}
@@ -176,8 +177,13 @@ public final class AutoCrystalModule extends Module {
 		BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, bestBase, false);
 		if (client.interactionManager.interactBlock(player, hand, hit).isAccepted()) {
 			player.swingHand(hand);
-			nextActionNanos = now + delayNanos();
+			Box crystalBox = new Box(bestBase.getX(), bestBase.getY() + 1.0, bestBase.getZ(),
+					bestBase.getX() + 1.0, bestBase.getY() + 2.0, bestBase.getZ() + 1.0);
+			CompatMonitor.expectEntity(world, crystalBox, "crystal placement",
+					entity -> entity instanceof EndCrystalEntity);
 		}
+		// Keep the configured pace even when the server rejects the placement.
+		nextActionNanos = now + delayNanos();
 	}
 
 	private static boolean isCrystalBase(ClientWorld world, BlockPos pos) {

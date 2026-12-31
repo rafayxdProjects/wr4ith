@@ -21,6 +21,9 @@ public final class CompatSelfTest {
 		unconfirmedAndFailSafe();
 		eventsAreBounded();
 		perProfileStatsAreIndependent();
+		confirmationTiming();
+		movementTracker();
+		diagnosticEvents();
 		System.out.println("CompatSelfTest: " + passed + " checks passed.");
 	}
 
@@ -154,6 +157,60 @@ public final class CompatSelfTest {
 		check(state.stats(AcProfile.OFF).actions() == 1L, "Off stats stay separate");
 		check(state.stats(AcProfile.VULCAN).actions() == 1L, "Vulcan stats counted separately");
 		check(state.stats(AcProfile.GRIM).actions() == 0L, "untested profile starts at zero");
+	}
+
+	private static void confirmationTiming() {
+		check(ConfirmationTiming.delayTicks(0) == 8, "zero latency uses base delay");
+		check(ConfirmationTiming.delayTicks(-20) == 8, "negative latency uses base delay");
+		check(ConfirmationTiming.delayTicks(50) == 9, "50 ms adds one tick");
+		check(ConfirmationTiming.delayTicks(100) == 10, "100 ms adds two ticks");
+		check(ConfirmationTiming.delayTicks(2000) == 40, "high latency is capped");
+		check(ConfirmationTiming.delayTicks(99999) == 40, "very high latency is capped");
+	}
+
+	private static void movementTracker() {
+		MovementTracker tracker = new MovementTracker();
+		tracker.reset();
+		tracker.onClientTick(1L, 0.0, 64.0, 0.0, true, 50);
+		check(tracker.snapshot().tracking(), "movement tracker starts tracking");
+		check(tracker.snapshot().onGround(), "ground state recorded");
+		tracker.onClientTick(2L, 0.0, 63.0, 0.0, false, 80);
+		check(tracker.snapshot().groundChanges() == 1L, "ground transition counted");
+		check(!tracker.snapshot().onGround(), "new ground state recorded");
+		MovementTracker.Correction small = tracker.onServerPositionCorrection(2L, 0.1, 0.0, 0.0, 0.0, 80);
+		check(small.distance() > 0.09 && small.distance() < 0.11, "correction distance computed");
+		check(!small.predictionDiscrepancy(), "small correction is not a prediction discrepancy");
+		MovementTracker.Correction large = tracker.onServerPositionCorrection(3L, 0.5, 0.0, 0.0, 0.0, 80);
+		check(large.predictionDiscrepancy(), "large correction is a prediction discrepancy");
+		MovementTracker.Correction rotation = tracker.onServerRotationCorrection(4L, 20.0, 80);
+		check(rotation.predictionDiscrepancy(), "large rotation is a prediction discrepancy");
+		check(tracker.snapshot().corrections() == 3L, "corrections counted");
+		check(tracker.snapshot().predictionDiscrepancies() == 2L, "prediction discrepancies counted");
+		check(Math.abs(tracker.snapshot().x() - 0.6) < 0.0001, "server correction reconciles stored position");
+		tracker.onWorldChange();
+		check(!tracker.snapshot().tracking(), "world change clears tracking anchor");
+		check(tracker.snapshot().corrections() == 3L, "world change keeps session counters");
+		tracker.reset();
+		check(tracker.snapshot().corrections() == 0L, "reset clears counters");
+		check(!tracker.snapshot().tracking(), "reset clears tracking");
+	}
+
+	private static void diagnosticEvents() {
+		CompatState state = new CompatState(AcProfile.OFF);
+		long t = 9_000_000_000L;
+		state.noteCombatFailure("kill_aura", "target outside reach", t);
+		check("combat".equals(state.events().get(state.events().size() - 1).type()), "combat failure event logged");
+		int size = state.events().size();
+		state.noteCombatFailure("kill_aura", "target outside reach again", t + 100_000_000L);
+		check(state.events().size() == size, "repeated combat failure is deduplicated");
+		state.noteCombatFailure("kill_aura", "target outside reach later", t + 1_000_000_000L);
+		check(state.events().size() == size + 1, "combat failure logged again after one second");
+		state.noteNetworkError("connection lost", t + 2_000_000_000L);
+		check("network".equals(state.events().get(state.events().size() - 1).type()), "network error event logged");
+		check(state.stats(AcProfile.OFF).actions() == 0L, "diagnostic events do not change action count");
+		state.noteUnconfirmed("surround", "not confirmed");
+		state.clearAllUnconfirmed();
+		check(state.unconfirmedCount("surround") == 0, "world change clears unconfirmed counts");
 	}
 
 	private static void check(boolean condition, String name) {

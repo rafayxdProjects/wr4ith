@@ -39,6 +39,7 @@ public final class CompatState {
 	private final Map<String, Long> lastModuleActionNanos = new HashMap<>();
 	private final Map<String, Integer> consecutiveUnconfirmed = new HashMap<>();
 	private final Map<String, Long> blockedEventNanos = new HashMap<>();
+	private final Map<String, Long> diagnosticEventNanos = new HashMap<>();
 	private AcProfile profile;
 	private long lastActionNanos;
 	private long lastInventoryNanos;
@@ -130,6 +131,36 @@ public final class CompatState {
 		AcProfile active = profile;
 		countersFor(active)[CORRECTIONS]++;
 		addEvent(active, moduleId == null ? "server" : moduleId, "correction", detail);
+	}
+
+	/**
+	 * Records a combat interaction failure (for example a target outside entity reach).
+	 * Repeated failures of the same module are logged at most once per second.
+	 */
+	public synchronized void noteCombatFailure(String moduleId, String detail, long nowNanos) {
+		noteDiagnostic(profile, moduleId == null ? "combat" : moduleId, "combat", detail, nowNanos);
+	}
+
+	/** Records a network or connection handling error, at most once per second. */
+	public synchronized void noteNetworkError(String detail, long nowNanos) {
+		noteDiagnostic(profile, "network", "network", detail, nowNanos);
+	}
+
+	/** Clears unconfirmed counters after a world change or reconnect. */
+	public synchronized void clearAllUnconfirmed() {
+		consecutiveUnconfirmed.clear();
+		blockedEventNanos.clear();
+		diagnosticEventNanos.clear();
+	}
+
+	private void noteDiagnostic(AcProfile active, String moduleId, String type, String detail, long nowNanos) {
+		String key = type + "|" + moduleId;
+		long last = diagnosticEventNanos.getOrDefault(key, 0L);
+		if (last != 0L && nowNanos - last < BLOCKED_EVENT_INTERVAL_NANOS) {
+			return;
+		}
+		diagnosticEventNanos.put(key, nowNanos);
+		addEvent(active, moduleId, type, detail);
 	}
 
 	/** Returns the module id of the most recent automated action inside the time window, or null. */

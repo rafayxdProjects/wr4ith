@@ -26,10 +26,6 @@ import net.minecraft.util.math.Vec3d;
  * Shared helpers for combat modules: target search, inventory actions and safe block placement.
  */
 public final class CombatHelper {
-	/** Maximum interaction distance for placing blocks and hitting blocks (vanilla reach). */
-	public static final double PLACE_REACH = 4.5;
-	public static final double PLACE_REACH_SQ = PLACE_REACH * PLACE_REACH;
-
 	private static final Direction[] SUPPORT_ORDER = {
 			Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST
 	};
@@ -43,6 +39,39 @@ public final class CombatHelper {
 		return player != null && client.world != null && client.interactionManager != null
 				&& client.currentScreen == null && player.isAlive() && !player.isSpectator()
 				&& player.currentScreenHandler == player.playerScreenHandler;
+	}
+
+	/** Current vanilla entity interaction range of the local player (attribute based). */
+	public static double entityReach(ClientPlayerEntity player) {
+		return player == null ? 0.0 : Math.max(0.0, player.getEntityInteractionRange());
+	}
+
+	/** Current vanilla block interaction range of the local player (attribute based). */
+	public static double blockReach(ClientPlayerEntity player) {
+		return player == null ? 0.0 : Math.max(0.0, player.getBlockInteractionRange());
+	}
+
+	/** Closest distance from the player's eyes to the target hitbox. */
+	public static double entityReachDistance(ClientPlayerEntity player, Entity target) {
+		if (player == null || target == null) {
+			return Double.MAX_VALUE;
+		}
+		return distanceToBox(player.getEyePos(), target.getBoundingBox());
+	}
+
+	/** True when the target hitbox is inside the player's current vanilla attack range. */
+	public static boolean canReachEntity(ClientPlayerEntity player, Entity target) {
+		return player != null && target != null
+				&& entityReachDistance(player, target) <= entityReach(player) + 0.0001;
+	}
+
+	/** True when the point is inside the player's current vanilla block interaction range. */
+	public static boolean canReachBlock(ClientPlayerEntity player, Vec3d point) {
+		if (player == null || point == null) {
+			return false;
+		}
+		double reach = blockReach(player);
+		return player.getEyePos().squaredDistanceTo(point) <= reach * reach + 0.0001;
 	}
 
 	/** Nearest living, attackable target within range (block distance). */
@@ -61,6 +90,30 @@ public final class CombatHelper {
 			}
 			double distanceSq = living.squaredDistanceTo(player);
 			if (distanceSq <= bestSq) {
+				bestSq = distanceSq;
+				best = living;
+			}
+		}
+		return best;
+	}
+
+	/** Nearest living target inside both the given range and the player's current entity reach. */
+	public static LivingEntity findReachableTarget(ClientPlayerEntity player, ClientWorld world, double range,
+			boolean playersOnly) {
+		double bestSq = range * range;
+		LivingEntity best = null;
+		for (Entity entity : world.getEntities()) {
+			if (!(entity instanceof LivingEntity living) || living == player) {
+				continue;
+			}
+			if (living instanceof ArmorStandEntity || !living.isAlive() || living.isRemoved() || living.isSpectator()) {
+				continue;
+			}
+			if (playersOnly && !(living instanceof PlayerEntity)) {
+				continue;
+			}
+			double distanceSq = living.squaredDistanceTo(player);
+			if (distanceSq <= bestSq && canReachEntity(player, living)) {
 				bestSq = distanceSq;
 				best = living;
 			}
@@ -195,7 +248,7 @@ public final class CombatHelper {
 					center.x + face.getOffsetX() * 0.5,
 					center.y + face.getOffsetY() * 0.5,
 					center.z + face.getOffsetZ() * 0.5);
-			if (eye.squaredDistanceTo(hitPos) > PLACE_REACH_SQ) {
+			if (!canReachBlock(player, hitPos)) {
 				continue;
 			}
 			BlockHitResult hit = new BlockHitResult(hitPos, face, support, false);

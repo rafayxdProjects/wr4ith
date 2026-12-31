@@ -54,6 +54,10 @@ public final class SafeInventory {
 		if (moved.isEmpty() || armorScreenSlot < 5 || armorScreenSlot > 8) {
 			return false;
 		}
+		// The pickup clicks swap with the cursor stack, so a leftover cursor item would corrupt the swap.
+		if (!player.currentScreenHandler.getCursorStack().isEmpty()) {
+			return false;
+		}
 		if (!CompatMonitor.allowAction(ActionType.INVENTORY, 0.0)) {
 			return false;
 		}

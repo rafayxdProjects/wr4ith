@@ -3,6 +3,19 @@
 All versions of WR4ITH target **Minecraft 1.21.11** with the **Fabric** mod loader.
 Required: Java 21, Fabric Loader 0.18+ and Fabric API 0.141.7+1.21.11.
 
+## 1.6.1 — Movement Prediction & Combat Reliability Update
+
+- Movement diagnostics (`compat/MovementTracker`): tracks client position, ground state and ground-state changes; records server position/rotation corrections, reconciles the stored position to the server target, and flags prediction discrepancies above 0.25 blocks or 10 degrees. It only observes; it never changes movement or packets.
+- Network reliability: position-packet rotation flags (`Y_ROT`, `X_ROT`) are now read correctly; correction events include ground state, latency and correction age; confirmation checks use a latency-aware delay (`compat/ConfirmationTiming`, base 8 ticks, capped at 40) so slow responses are not marked unconfirmed too early. Connection join/disconnect now clears pending checks and unconfirmed counters.
+- Reach reliability: combat and block reach use the player's real `getEntityInteractionRange()` and `getBlockInteractionRange()`; Kill Aura and Triggerbot check entity hitbox reach before attacking, Auto Crystal uses the same entity reach and reports unconfirmed crystal placement, and block modules check real block reach.
+- Combat fixes: Kill Aura tries a closer reachable target when the shared/most-prioritised target is outside reach; Triggerbot ignores armor stands and spectators; failed Auto Crystal, Auto Anchor, Bed Aura and Elytra firework attempts keep their configured delay so they do not retry every tick.
+- Hotbar and state fixes: Auto Crystal, Bed Aura, Surround, Self Trap and Auto Trap select their item only after a valid target spot exists; Auto Trap no longer places a block in the local player's head space; Auto Totem/Auto Armor library checks for a leftover cursor item; Block ESP restarts its scan when the block list changes; Storage ESP pairs only real double chests and builds its table on first render; Auto Swing resets its timer on disable and world change.
+- Stability: a module that fails during enable stays off and does not disable other modules; a module that fails during disable stays off; both failures are recorded in module diagnostics. Module notifications and toggle sounds fire only for an actual state change.
+- Diagnostics: new combat-failure and network-error events (deduplicated once per second), module state summaries on world change/disconnect/stop, and a session summary with movement, profile and module-fault data in `config/ghostclient/diagnostics.log`.
+- Tests: `./gradlew build` passes; `compatSelfTest` has 82 checks and new `moduleAuditSelfTest` has 901 headless checks (40 modules: ids, settings, enable, disable, null world change, failure handling). No Minecraft client or anti-cheat server was available, so in-game module behaviour was not run-tested.
+- GUI categories, colours, widgets, module names, keybinds and saved config keys are unchanged.
+- Version 1.6.1, jar `wr4ith-1.6.1.jar`.
+
 ## 1.6 — Anti-Cheat Compatibility & Anarchy Update
 
 - New compatibility test framework (`compat/`): test profiles **Off**, **GrimAC**, **Vulcan** and **Spartan**. Profiles raise the minimum gap between automated actions, cap interaction reach, refuse non-vanilla movement packets (NoFall), use a longer inventory gap, and disable a module after repeated unconfirmed actions. They add no stealth or bypass logic.

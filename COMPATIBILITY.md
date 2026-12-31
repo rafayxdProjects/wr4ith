@@ -1,6 +1,8 @@
-# WR4ITH 1.6 — Compatibility Testing
+# WR4ITH 1.6.1 — Compatibility Testing
 
-WR4ITH 1.6 adds test profiles and diagnostics for controlled private-server tests.
+WR4ITH 1.6 adds test profiles and diagnostics for controlled private-server tests. WR4ITH
+1.6.1 adds movement observation, latency-aware confirmation checks, real interaction-range
+checks and more failure diagnostics.
 The profiles do not hide actions, change packets to avoid detection, or bypass an
 anti-cheat plugin. Use them only on a server you own or have permission to test on.
 
@@ -42,7 +44,7 @@ you control.
 
 1. Start a private test server with one anti-cheat plugin (GrimAC, Vulcan or Spartan)
    and default configuration. Record the plugin version.
-2. Start the game with `wr4ith-1.6.jar` and Fabric API. Open **Settings > Compat Profile**
+2. Start the game with `wr4ith-1.6.1.jar` and Fabric API. Open **Settings > Compat Profile**
    and select the matching profile. Close the menu to save the config.
 3. Join the test server. Wait 5 seconds so the join corrections are ignored, then clear
    or note the current log.
@@ -69,11 +71,15 @@ you control.
 
 What was checked in this environment:
 
-- `./gradlew build` passes for WR4ITH 1.6.
-- `compatSelfTest` passes 55 checks of the pure profile rules: profile selection,
-  movement packet refusal, action and inventory gaps, reach cap, blocked-event
-  deduplication, manual-action bypass, recent-action attribution, correction counters,
-  unconfirmed counts, fail-safe thresholds, event bounds and separate per-profile stats.
+- `./gradlew build` passes for WR4ITH 1.6.1.
+- `compatSelfTest` passes 82 checks of the pure rules: profile selection, movement packet
+  refusal, action and inventory gaps, reach cap, blocked-event deduplication, manual-action
+  bypass, recent-action attribution, correction counters, unconfirmed counts, fail-safe
+  thresholds, event bounds, separate per-profile stats, latency-aware confirmation timing,
+  movement tracking/reconciliation and diagnostic event deduplication.
+- `moduleAuditSelfTest` passes 901 headless checks over all 40 registered modules: ids,
+  setting validity, enable, disable, null world change and enable/disable failure handling.
+  This does not test in-game module actions.
 - Mixin targets were checked against the Minecraft 1.21.11 Yarn classes during the build.
   They were not run in a live client.
 
@@ -89,3 +95,21 @@ What was checked in this environment:
 | Shared action slot | Kill Aura and Triggerbot did not use `CombatManager.tryClaimAction`, so another combat module could also act in the same tick. | Both now claim the tick action slot before attacking. |
 | Conflict table | Existing conflict pairs remain active. Surround is in the Anarchy category but still uses the same combat manager claim. | No change to saved module ids or conflict rules. |
 | GUI | Layout must stay intact. | No category or layout changes. Only Settings gets the profile selector and three diagnostic lines after the existing diagnostic text. |
+
+## Audit notes (1.6.1)
+
+| Area | Finding | Action |
+| --- | --- | --- |
+| Movement observation | Ground state and position were not tracked; correction events had no latency or prediction data. | `MovementTracker` now tracks ground changes, reconciles stored position to server corrections and flags prediction discrepancies above 0.25 blocks or 10 degrees. No movement or packet is changed. |
+| Server correction packets | 1.21.11 rotation flags (`Y_ROT`, `X_ROT`) in position packets were not read. Large teleports and the first second after world change remain ignored. | Rotation is now included; correction events include ground, latency and correction age. |
+| Delayed responses | Block/inventory confirmation was always 8 ticks, which can report false failures on a slow connection. | Delay is now 8 ticks plus one tick per 50 ms latency, capped at 40 ticks. |
+| Connection changes | Pending checks and unconfirmed counts could survive a reconnect. | Join and disconnect clear them; disconnect/stop writes a session and module-state summary. |
+| Reach checks | Target range was feet distance; entity attack range could be 6.0 and block reach used a fixed constant. | `CombatHelper` uses `getEntityInteractionRange()` and `getBlockInteractionRange()`; attacks check target hitbox reach. Settings and ranges are unchanged. |
+| Kill Aura target | A shared/preferred target outside real reach blocked attacks on a closer reachable target. | Falls back to the nearest reachable target; the skipped out-of-reach attack is still logged when no target is reachable. |
+| Failed actions | Auto Crystal, Auto Anchor, Bed Aura and Elytra firework could retry every tick when a use was not accepted. | The configured delay now applies after every attempt. |
+| Hotbar and local state | Some modules changed the selected hotbar slot before finding a valid placement spot; Auto Trap could place a block in the local player's head space. | Item selection moved after spot validation; Auto Trap checks the player's head space. |
+| Storage ESP | Static container table loaded block registries during module registration; adjacent single chests could be shown as a double chest. | Table is built on first render; pairs require matching LEFT/RIGHT chest type and facing. |
+| Block ESP | Changing the block list could mix old pending scan results into the new scan. | A changed list resets the scan cache. |
+| Module failure | A failed enable could leave a module marked on and disable conflicting modules; failed disable could leave it unchanged. | Failed enable stays off without disabling others; failed disable stays off; both are recorded. Toggle sound/notification only fires on an actual change. |
+| Combat diagnostics | Attack reach skips and network errors had no dedicated events. | Added combat and network diagnostic events, deduplicated once per second and bounded by the existing 250-event limit. |
+| Profiles | Existing profiles remain Off, GrimAC, Vulcan and Spartan. Matrix v8, Intave and NoCheatPlus profiles were not added because no server was available to test them; the GUI profile list is unchanged. | Remaining issue: add and test those profiles only when a test server is available. |

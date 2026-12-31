@@ -92,7 +92,6 @@ public final class BedAuraModule extends Module {
 
 	private boolean explodeBed(MinecraftClient client, ClientPlayerEntity player, ClientWorld world,
 			LivingEntity target, CombatManager combat, long now) {
-		Vec3d eye = player.getEyePos();
 		BlockPos center = target.getBlockPos();
 		BlockPos bedPos = null;
 		double bestSq = Double.MAX_VALUE;
@@ -105,7 +104,7 @@ public final class BedAuraModule extends Module {
 						continue;
 					}
 					Vec3d hitPos = pos.toCenterPos();
-					if (eye.squaredDistanceTo(hitPos) > CombatHelper.PLACE_REACH_SQ) {
+					if (!CombatHelper.canReachBlock(player, hitPos)) {
 						continue;
 					}
 					double selfSq = player.squaredDistanceTo(hitPos);
@@ -136,20 +135,16 @@ public final class BedAuraModule extends Module {
 		BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, pos, false);
 		if (client.interactionManager.interactBlock(player, hand, hit).isAccepted()) {
 			player.swingHand(hand);
-			nextActionNanos = now + delayNanos();
 		}
+		// Keep the configured pace even when the server rejects the detonation.
+		nextActionNanos = now + delayNanos();
 		return true;
 	}
 
 	private void placeBed(MinecraftClient client, ClientPlayerEntity player, ClientWorld world,
 			LivingEntity target, CombatManager combat, long now) {
-		Hand hand = CombatHelper.selectItem(player, stack -> stack.isIn(ItemTags.BEDS));
-		if (hand == null) {
-			return;
-		}
 		Direction facing = player.getHorizontalFacing();
 		BlockPos targetPos = target.getBlockPos();
-		Vec3d eye = player.getEyePos();
 		double safe = safeDistance.getValue();
 		BlockPos bestFoot = null;
 		double bestScore = Double.MAX_VALUE;
@@ -177,7 +172,7 @@ public final class BedAuraModule extends Module {
 						continue;
 					}
 					Vec3d hitPos = new Vec3d(foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5);
-					if (eye.squaredDistanceTo(hitPos) > CombatHelper.PLACE_REACH_SQ) {
+					if (!CombatHelper.canReachBlock(player, hitPos)) {
 						continue;
 					}
 					if (player.squaredDistanceTo(foot.getX() + 0.5, foot.getY() + 0.5, foot.getZ() + 0.5)
@@ -195,6 +190,11 @@ public final class BedAuraModule extends Module {
 		if (bestFoot == null) {
 			return;
 		}
+		// Select the bed only after a valid placement spot was found.
+		Hand hand = CombatHelper.selectItem(player, stack -> stack.isIn(ItemTags.BEDS));
+		if (hand == null) {
+			return;
+		}
 		if (combat != null && !combat.tryClaimAction(getId())) {
 			return;
 		}
@@ -205,8 +205,9 @@ public final class BedAuraModule extends Module {
 		if (client.interactionManager.interactBlock(player, hand, hit).isAccepted()) {
 			player.swingHand(hand);
 			CompatMonitor.expectPlacedBlock(world, bestFoot, held, "bed placement");
-			nextActionNanos = now + delayNanos();
 		}
+		// Keep the configured pace even when the server rejects the placement.
+		nextActionNanos = now + delayNanos();
 	}
 
 	private static boolean supportsBed(ClientWorld world, BlockPos pos) {

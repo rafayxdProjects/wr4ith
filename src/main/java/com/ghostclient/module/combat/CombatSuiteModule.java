@@ -150,7 +150,9 @@ public final class CombatSuiteModule extends Module {
 			}
 			try {
 				module.setEnabled(true);
-				enabled.add(id);
+				if (module.isEnabled()) {
+					enabled.add(id);
+				}
 			} catch (RuntimeException e) {
 				LOGGER.error("Combat Suite could not enable {}; it stays off.", id, e);
 				try {

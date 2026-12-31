@@ -14,6 +14,7 @@ import java.util.Map;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ChestBlock;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.enums.ChestType;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -33,8 +34,14 @@ public final class StorageEspModule extends Module {
 	};
 	private static final int YELLOW = 0xFFFFFF00;
 	private static final Map<BlockEntityType<?>, Container> CONTAINERS = new HashMap<>();
+	private static boolean containersInitialized;
 
-	static {
+	// Built on first render so module registration does not load the block registry early.
+	private static void ensureContainers() {
+		if (containersInitialized) {
+			return;
+		}
+		containersInitialized = true;
 		CONTAINERS.put(BlockEntityType.CHEST, new Container("Chest", YELLOW, true, "chests"));
 		CONTAINERS.put(BlockEntityType.TRAPPED_CHEST, new Container("Trapped Chest", 0xFFFF7A59, true, "chests"));
 		CONTAINERS.put(BlockEntityType.ENDER_CHEST, new Container("Ender Chest", 0xFFB07CFF, false, "other"));
@@ -92,6 +99,7 @@ public final class StorageEspModule extends Module {
 		if (world == null || player == null || !RenderMatrices.isReady()) {
 			return;
 		}
+		ensureContainers();
 
 		DrawContext context = event.context();
 		double maxRange = range.getValue();
@@ -158,10 +166,18 @@ public final class StorageEspModule extends Module {
 		if (!(state.getBlock() instanceof ChestBlock)) {
 			return null;
 		}
+		ChestType type = state.get(ChestBlock.CHEST_TYPE);
+		if (type == ChestType.SINGLE) {
+			return null;
+		}
+		Direction facing = ChestBlock.getFacing(state);
 		for (Direction direction : HORIZONTAL) {
 			BlockPos neighbor = pos.offset(direction);
 			BlockState neighborState = world.getBlockState(neighbor);
-			if (neighborState.isOf(state.getBlock()) && world.getBlockEntity(neighbor) != null) {
+			if (neighborState.isOf(state.getBlock())
+					&& neighborState.get(ChestBlock.CHEST_TYPE) == type.getOpposite()
+					&& ChestBlock.getFacing(neighborState) == facing
+					&& world.getBlockEntity(neighbor) != null) {
 				return neighbor;
 			}
 		}

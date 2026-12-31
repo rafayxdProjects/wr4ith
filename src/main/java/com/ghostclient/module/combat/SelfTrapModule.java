@@ -60,36 +60,38 @@ public final class SelfTrapModule extends Module {
 		}
 		ClientPlayerEntity player = client.player;
 		ClientWorld world = client.world;
+		BlockPos feet = player.getBlockPos();
+		BlockPos target = null;
+		search:
+		for (int layer = 0; layer < 2; layer++) {
+			for (BlockPos offset : RING) {
+				BlockPos pos = feet.add(offset.getX(), layer, offset.getZ());
+				if (CombatHelper.isReplaceable(world, pos)) {
+					target = pos;
+					break search;
+				}
+			}
+		}
+		if (target == null && ceiling.getValue()) {
+			BlockPos top = feet.up(2);
+			if (CombatHelper.isReplaceable(world, top)) {
+				target = top;
+			}
+		}
+		if (target == null) {
+			nextActionNanos = now + delayNanos();
+			return;
+		}
 		Hand hand = CombatHelper.selectItem(player, SurroundModule.blockFilter(block.getValue()));
 		if (hand == null) {
 			return;
 		}
 		CombatManager combat = GhostClient.get() == null ? null : GhostClient.get().getCombatManager();
-		BlockPos feet = player.getBlockPos();
-		for (int layer = 0; layer < 2; layer++) {
-			for (BlockPos offset : RING) {
-				BlockPos pos = feet.add(offset.getX(), layer, offset.getZ());
-				if (!CombatHelper.isReplaceable(world, pos)) {
-					continue;
-				}
-				if (combat != null && !combat.tryClaimAction(getId())) {
-					return;
-				}
-				// One placement attempt per delay, so no more than one interact packet is sent.
-				CombatHelper.tryPlaceAt(client, player, world, pos, hand);
-				nextActionNanos = now + delayNanos();
-				return;
-			}
+		if (combat != null && !combat.tryClaimAction(getId())) {
+			return;
 		}
-		if (ceiling.getValue()) {
-			BlockPos top = feet.up(2);
-			if (CombatHelper.isReplaceable(world, top)) {
-				if (combat != null && !combat.tryClaimAction(getId())) {
-					return;
-				}
-				CombatHelper.tryPlaceAt(client, player, world, top, hand);
-			}
-		}
+		// One placement attempt per delay, so no more than one interact packet is sent.
+		CombatHelper.tryPlaceAt(client, player, world, target, hand);
 		nextActionNanos = now + delayNanos();
 	}
 

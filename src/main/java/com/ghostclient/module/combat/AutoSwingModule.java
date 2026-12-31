@@ -7,6 +7,7 @@ import com.ghostclient.setting.BoolSetting;
 import com.ghostclient.setting.NumberSetting;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Hand;
@@ -27,6 +28,16 @@ public final class AutoSwingModule extends Module {
 
 	@Override
 	protected void onEnabled() {
+		nextSwingNanos = 0L;
+	}
+
+	@Override
+	protected void onDisabled() {
+		nextSwingNanos = 0L;
+	}
+
+	@Override
+	public void onWorldChange(ClientWorld world) {
 		nextSwingNanos = 0L;
 	}
 

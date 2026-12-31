@@ -31,7 +31,6 @@ import net.minecraft.util.math.Vec3d;
  */
 public final class AutoAnchorModule extends Module {
 	private static final int SEARCH_RADIUS = 2;
-	private static final double SAFE_REACH_SQ = CombatHelper.PLACE_REACH_SQ;
 
 	private final NumberSetting range = addSetting(
 			new NumberSetting("range", "Target Range", 5.0, 2.0, 8.0, 0.5));
@@ -87,12 +86,11 @@ public final class AutoAnchorModule extends Module {
 		if (anchors.isEmpty()) {
 			return;
 		}
-		Vec3d eye = player.getEyePos();
 		for (BlockPos pos : anchors) {
 			BlockState state = world.getBlockState(pos);
 			int charges = state.get(RespawnAnchorBlock.CHARGES);
 			Vec3d hitPos = new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
-			if (eye.squaredDistanceTo(hitPos) > SAFE_REACH_SQ) {
+			if (!CombatHelper.canReachBlock(player, hitPos)) {
 				continue;
 			}
 			double selfDistanceSq = player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
@@ -109,8 +107,9 @@ public final class AutoAnchorModule extends Module {
 					player.swingHand(glowstone);
 					CompatMonitor.expectBlock(world, pos, blockState -> blockState.isOf(Blocks.RESPAWN_ANCHOR)
 							&& blockState.get(RespawnAnchorBlock.CHARGES) > 0, "anchor charge");
-					nextActionNanos = now + delayNanos();
 				}
+				// Keep the configured pace even when the server rejects the charge.
+				nextActionNanos = now + delayNanos();
 				return;
 			}
 			if (charges > 0 && detonate.getValue()) {
@@ -130,8 +129,9 @@ public final class AutoAnchorModule extends Module {
 					player.swingHand(hand);
 					CompatMonitor.expectBlock(world, pos,
 							blockState -> !blockState.isOf(Blocks.RESPAWN_ANCHOR), "anchor detonation");
-					nextActionNanos = now + delayNanos();
 				}
+				// Keep the configured pace even when the server rejects the detonation.
+				nextActionNanos = now + delayNanos();
 				return;
 			}
 		}

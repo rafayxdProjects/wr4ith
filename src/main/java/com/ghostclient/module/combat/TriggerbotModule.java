@@ -2,16 +2,19 @@ package com.ghostclient.module.combat;
 
 import com.ghostclient.GhostClient;
 import com.ghostclient.combat.CombatManager;
+import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
 import com.ghostclient.module.Module;
 import com.ghostclient.setting.BoolSetting;
 import com.ghostclient.setting.NumberSetting;
+import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Hand;
@@ -46,7 +49,8 @@ public final class TriggerbotModule extends Module {
 		}
 
 		Entity target = hit.getEntity();
-		if (!(target instanceof LivingEntity living) || living == player || !living.isAlive() || living.isRemoved()) {
+		if (!(target instanceof LivingEntity living) || living == player || !living.isAlive() || living.isRemoved()
+				|| living.isSpectator() || living instanceof ArmorStandEntity) {
 			return;
 		}
 		if (playersOnly.getValue() && !(living instanceof PlayerEntity)) {
@@ -56,6 +60,12 @@ public final class TriggerbotModule extends Module {
 			return;
 		}
 		if (onlyCrits.getValue() && !isCriticalHit(player)) {
+			return;
+		}
+		if (!CombatHelper.canReachEntity(player, living)) {
+			CompatMonitor.noteCombatFailure(getId(), String.format(Locale.ROOT,
+					"attack skipped: target %.2f blocks away, entity reach %.2f",
+					CombatHelper.entityReachDistance(player, living), CombatHelper.entityReach(player)));
 			return;
 		}
 

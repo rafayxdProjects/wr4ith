@@ -5,9 +5,11 @@
 [![Mod loader](https://img.shields.io/badge/Loader-Fabric-DBB69B)](https://fabricmc.net)
 [![License](https://img.shields.io/github/license/rafayxdProjects/wr4ith?color=4169E1)](LICENSE)
 
-A lightweight Minecraft **1.21.11 Fabric** ghost client.
+A lightweight Minecraft **1.21.11 Fabric** ghost client for private testing worlds.
 Small feature set, modular architecture, a three-panel dark menu, keybinds and a JSON config.
 
+> Use this client only in private testing environments (singleplayer or a server you own).
+> It contains no anti-cheat bypass code and never touches other players' inventories.
 
 ## Releases
 
@@ -28,7 +30,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 Download the newest jar from the [latest release](https://github.com/rafayxdProjects/wr4ith/releases/latest).
-The source code in this repository is version 1.6.
+The source code in this repository is version 1.6.1.
 
 ## Build
 
@@ -38,7 +40,7 @@ Requirements: **JDK 21** and an internet connection for the first build.
 ./gradlew build
 ```
 
-The mod jar is written to `build/libs/wr4ith-1.6.jar` (ignore the `-sources` jar).
+The mod jar is written to `build/libs/wr4ith-1.6.1.jar` (ignore the `-sources` jar).
 On Windows use `gradlew.bat build`.
 
 To try it in a development client:
@@ -50,7 +52,7 @@ To try it in a development client:
 ### Install
 
 1. Install Fabric Loader 0.18 or newer for Minecraft 1.21.11.
-2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.6.jar` in `.minecraft/mods`.
+2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.6.1.jar` in `.minecraft/mods`.
 3. Start the game.
 
 ## Usage
@@ -78,6 +80,47 @@ and out when GUI Animations are on. The window has three panels:
 - `Esc` closes the right panel field or keybind capture first, then closes the menu.
   Changes are saved to `config/ghostclient.json`.
 - Module keybinds work while no screen is open. Keybind toggles are saved immediately.
+
+## Added in 1.6.1 — Movement Prediction & Combat Reliability Update
+
+Technical reliability update. The GUI layout, categories, colours, widgets, module names,
+keybinds and saved config keys are unchanged.
+
+- **Movement diagnostics**: `compat/MovementTracker` tracks position, ground state and
+ground-state changes. Server position and rotation corrections now include ground state,
+latency, correction age and a prediction-discrepancy flag. It only observes; it never
+changes movement or packets.
+- **Network handling**: 1.21.11 position-packet rotation flags are read correctly.
+Confirmation checks wait longer on high-latency connections (8 ticks base, capped at 40)
+so delayed server responses are not marked unconfirmed too early. Joining or leaving a
+server clears pending checks and unconfirmed counters.
+- **Reach handling**: combat and block reach use the player's real interaction range
+attributes. Kill Aura and Triggerbot check entity hitbox reach before an attack; Auto
+Crystal uses the same entity reach and checks crystal placement; block modules use real
+block reach. Kill Aura can use a closer reachable target when the shared target is out of
+reach.
+- **Combat and module fixes**: failed Auto Crystal, Auto Anchor, Bed Aura and Elytra
+firework actions keep their delay instead of retrying every tick. Auto Crystal, Bed Aura,
+Surround, Self Trap and Auto Trap select their item only after finding a valid spot. Auto
+Trap no longer places a block in your own head space. Block ESP restarts a scan when the
+block list changes. Storage ESP pairs only real double chests. Auto Swing resets on disable
+and world change.
+- **Failure safety**: a module that throws during enable stays off and does not disable
+other modules. A module that throws during disable stays off. Both failures are recorded
+in module diagnostics; toggle notifications and sounds fire only when the state really
+changes.
+- **Diagnostics log**: `config/ghostclient/diagnostics.log` now receives combat-failure
+and network-error events (at most once per second), module state summaries on world
+change, disconnect and stop, and a session summary with movement state and module faults.
+
+### Testing status (1.6.1)
+
+- `./gradlew build` passes. `compatSelfTest` runs 82 checks. `moduleAuditSelfTest` runs 901
+  headless checks across all 40 modules: ids, settings, enable, disable, world change and
+  failure handling.
+- In-game tests were not run: this environment has no Minecraft client and no anti-cheat
+  server. See [COMPATIBILITY.md](COMPATIBILITY.md).
+- Jar: `wr4ith-1.6.1.jar`.
 
 ## Added in 1.6 — Anti-Cheat Compatibility & Anarchy Update
 
@@ -336,7 +379,8 @@ com.ghostclient
 ├── combat/              CombatManager (shared targets, action slot, conflict table), CombatProfiles
 ├── event/               EventBus, TickEvent, Render2DEvent, WorldChangeEvent, AttackEvent, ChatMessageEvent
 ├── compat/              ModuleDiagnostics, AcProfile, ActionType, CompatState, CompatMonitor,
-│                        SafeInventory (test profiles, diagnostics, safe inventory path)
+│                        MovementTracker, ConfirmationTiming, SafeInventory (profiles, diagnostics,
+│                        movement observation, safe inventory path)
 ├── module/              Module, ModuleManager, Category + combat/player/render/misc/anarchy modules
 ├── setting/             BoolSetting, NumberSetting, ModeSetting, StringSetting
 ├── notify/              Notifier (centralized chat notifications)

@@ -99,6 +99,8 @@ public final class BlockEspModule extends Module {
 			return;
 		}
 		parsedBlocks = current;
+		// A changed block list starts a clean scan; old pending results must not mix in.
+		resetCache();
 		Set<Block> resolved = new HashSet<>();
 		String lower = current.toLowerCase(Locale.ROOT);
 		for (String raw : lower.split("[,\\s]+")) {
