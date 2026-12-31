@@ -5,7 +5,8 @@ public enum WidgetCategory {
 	PLAYER("Player"),
 	COMBAT("Combat"),
 	MOVEMENT("Movement"),
-	SYSTEM("System");
+	SYSTEM("System"),
+	FUN("Fun");
 
 	private final String displayName;
 

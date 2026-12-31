@@ -4,6 +4,7 @@ import com.ghostclient.GhostClient;
 import com.ghostclient.compat.ModuleDiagnostics;
 import com.ghostclient.event.AttackEvent;
 import com.ghostclient.event.ChatMessageEvent;
+import com.ghostclient.event.DisconnectEvent;
 import com.ghostclient.event.Render2DEvent;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.notify.Notifier;
@@ -59,6 +60,10 @@ public abstract class Module {
 
 	/** Called for every chat message added to the chat HUD. */
 	public void onChatMessage(ChatMessageEvent event) {
+	}
+
+	/** Called when the server connection closes. */
+	public void onDisconnect(DisconnectEvent event) {
 	}
 
 	protected void onEnabled() {

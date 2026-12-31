@@ -3,6 +3,16 @@
 All versions of WR4ITH target **Minecraft 1.21.11** with the **Fabric** mod loader.
 Required: Java 21, Fabric Loader 0.18+ and Fabric API 0.141.7+1.21.11.
 
+## 1.7.0 — Chaos Update
+
+- New FUN category in the existing GUI sidebar (same style, size and navigation). It holds 11 new client-side visual modules: SpinBot, MobDance, FakeThunder, FireworkShow, Confetti, FakeLagVisual, AuraParticles, DeathEffect, HitEffects, KillEffects and FlightTrail. All effects are local particles, sounds or overlays; FakeLagVisual never touches the network. Each module has settings and clears its state on disable and world change.
+- New modules: AutoRespawn, AutoReconnect (with a retry limit that resets after a join), AutoTool, InventorySort (sorts the main inventory with safe clicks while the inventory screen is open), DurabilityWarning (Render) and ServerInfo (Misc). Auto GG stays in Combat. Armor Status, Potion Effects and Direction HUD already exist as widgets and are not duplicated as modules.
+- New HUD widgets through the existing widget system: Session Info, Kill Counter, Keybind HUD, Cat (new Fun widget group), TNT Timer, Crystal Timer and Pearl Timer. TNT Timer uses the real entity fuse; Crystal Timer shows nearby crystals and the time since the last one disappeared; Pearl Timer shows the time since a tracked pearl appeared. No timing data is invented.
+- Session kill tracking for the Kill Counter widget is fed by the existing attack event; the world change clears it.
+- No existing module, widget, setting, keybind, category name or config key was removed or renamed. The pre-existing Inventory Preview widget is kept; no new inventory display widget is added.
+- Tests: `./gradlew build` passes; `compatSelfTest` and `moduleAuditSelfTest` pass for all 57 modules. In-game behaviour was not run-tested because no Minecraft client is available in this environment.
+- Version 1.7.0, jar `wr4ith-1.7.0.jar`.
+
 ## 1.6.1 — Movement Prediction & Combat Reliability Update
 
 - Movement diagnostics (`compat/MovementTracker`): tracks client position, ground state and ground-state changes; records server position/rotation corrections, reconciles the stored position to the server target, and flags prediction discrepancies above 0.25 blocks or 10 degrees. It only observes; it never changes movement or packets.

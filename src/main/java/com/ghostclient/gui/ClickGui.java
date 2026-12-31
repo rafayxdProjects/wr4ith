@@ -330,6 +330,7 @@ public final class ClickGui extends Screen {
 			case RENDER -> UiIcons.Icon.RENDER;
 			case MISC -> UiIcons.Icon.MISC;
 			case ANARCHY -> UiIcons.Icon.ANARCHY;
+			case FUN -> UiIcons.Icon.FUN;
 		};
 	}
 

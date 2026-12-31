@@ -4,6 +4,7 @@ import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.compat.ModuleDiagnostics;
 import com.ghostclient.event.AttackEvent;
 import com.ghostclient.event.ChatMessageEvent;
+import com.ghostclient.event.DisconnectEvent;
 import com.ghostclient.event.EventBus;
 import com.ghostclient.event.Render2DEvent;
 import com.ghostclient.event.TickEvent;
@@ -36,9 +37,26 @@ import com.ghostclient.module.combat.SelfTrapModule;
 import com.ghostclient.module.combat.SurroundModule;
 import com.ghostclient.module.combat.TotemCounterModule;
 import com.ghostclient.module.combat.TriggerbotModule;
+import com.ghostclient.module.fun.AuraParticlesModule;
+import com.ghostclient.module.fun.ConfettiModule;
+import com.ghostclient.module.fun.DeathEffectModule;
+import com.ghostclient.module.fun.FakeLagVisualModule;
+import com.ghostclient.module.fun.FakeThunderModule;
+import com.ghostclient.module.fun.FireworkShowModule;
+import com.ghostclient.module.fun.FlightTrailModule;
+import com.ghostclient.module.fun.HitEffectsModule;
+import com.ghostclient.module.fun.KillEffectsModule;
+import com.ghostclient.module.fun.MobDanceModule;
+import com.ghostclient.module.fun.SpinBotModule;
 import com.ghostclient.module.misc.ChatSpammerModule;
+import com.ghostclient.module.misc.ServerInfoModule;
+import com.ghostclient.module.player.AutoReconnectModule;
+import com.ghostclient.module.player.AutoRespawnModule;
+import com.ghostclient.module.player.AutoToolModule;
+import com.ghostclient.module.player.InventorySortModule;
 import com.ghostclient.module.player.NoFallModule;
 import com.ghostclient.module.render.AnchorEspModule;
+import com.ghostclient.module.render.DurabilityWarningModule;
 import com.ghostclient.module.render.BlockEspModule;
 import com.ghostclient.module.render.CrystalEspModule;
 import com.ghostclient.module.render.EntityEspModule;
@@ -71,6 +89,7 @@ public final class ModuleManager {
 		eventBus.subscribe(WorldChangeEvent.class, this::dispatchWorldChange);
 		eventBus.subscribe(AttackEvent.class, this::dispatchAttack);
 		eventBus.subscribe(ChatMessageEvent.class, this::dispatchChatMessage);
+		eventBus.subscribe(DisconnectEvent.class, this::dispatchDisconnect);
 	}
 
 	public void registerDefaults() {
@@ -108,6 +127,10 @@ public final class ModuleManager {
 		register(new WorldInformationModule());
 		// Player
 		register(new NoFallModule());
+		register(new AutoRespawnModule());
+		register(new AutoReconnectModule());
+		register(new AutoToolModule());
+		register(new InventorySortModule());
 		// Render
 		register(new StorageEspModule());
 		register(new EntityEspModule());
@@ -118,8 +141,22 @@ public final class ModuleManager {
 		register(new ProjectileEspModule());
 		register(new SpawnerEspModule());
 		register(new BlockEspModule());
+		register(new DurabilityWarningModule());
 		// Misc
 		register(new ChatSpammerModule());
+		register(new ServerInfoModule());
+		// Fun
+		register(new SpinBotModule());
+		register(new MobDanceModule());
+		register(new FakeThunderModule());
+		register(new FireworkShowModule());
+		register(new ConfettiModule());
+		register(new FakeLagVisualModule());
+		register(new AuraParticlesModule());
+		register(new DeathEffectModule());
+		register(new HitEffectsModule());
+		register(new KillEffectsModule());
+		register(new FlightTrailModule());
 	}
 
 	public <T extends Module> T register(T module) {
@@ -246,6 +283,18 @@ public final class ModuleManager {
 					module.onChatMessage(event);
 				} catch (RuntimeException e) {
 					fail(module, "chat", e);
+				}
+			}
+		}
+	}
+
+	private void dispatchDisconnect(DisconnectEvent event) {
+		for (Module module : modules) {
+			if (module.isEnabled()) {
+				try {
+					module.onDisconnect(event);
+				} catch (RuntimeException e) {
+					fail(module, "disconnect", e);
 				}
 			}
 		}

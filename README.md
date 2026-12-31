@@ -19,6 +19,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 | Version | Minecraft | Mod loader | Jar name | Summary |
 | --- | --- | --- | --- | --- |
+| [1.7](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.7.0) | 1.21.11 | Fabric | `wr4ith-1.7.0.jar` | Chaos Update: new FUN category with 11 visual modules, 6 useful modules and 7 new HUD widgets. |
 | [1.6](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.6) | 1.21.11 | Fabric | `wr4ith-1.6.jar` | Anti-Cheat Compatibility & Anarchy Update: test profiles, diagnostics, safe inventory path and audit fixes. |
 | [1.5](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.5) | 1.21.11 | Fabric | `wr4ith-1.5.jar` | Anarchy Update: Anarchy section in the WR4ITH GUI (Left Alt), 10 Anarchy modules and a Widgets category. |
 | [1.4.5](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.4.5) | 1.21.11 | Fabric | `wr4ith-1.4.5.jar` | Modular widget system: 16 HUD widgets, separate Widget Editor, presets and its own config. |
@@ -30,7 +31,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 Download the newest jar from the [latest release](https://github.com/rafayxdProjects/wr4ith/releases/latest).
-The source code in this repository is version 1.6.1.
+The source code in this repository is version 1.7.0.
 
 ## Build
 
@@ -40,7 +41,7 @@ Requirements: **JDK 21** and an internet connection for the first build.
 ./gradlew build
 ```
 
-The mod jar is written to `build/libs/wr4ith-1.6.1.jar` (ignore the `-sources` jar).
+The mod jar is written to `build/libs/wr4ith-1.7.0.jar` (ignore the `-sources` jar).
 On Windows use `gradlew.bat build`.
 
 To try it in a development client:
@@ -52,7 +53,7 @@ To try it in a development client:
 ### Install
 
 1. Install Fabric Loader 0.18 or newer for Minecraft 1.21.11.
-2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.6.1.jar` in `.minecraft/mods`.
+2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.7.0.jar` in `.minecraft/mods`.
 3. Start the game.
 
 ## Usage
@@ -60,7 +61,7 @@ To try it in a development client:
 Press **Right Shift** in game to open or close the menu. The menu fades and scales in
 and out when GUI Animations are on. The window has three panels:
 
-- **Left sidebar**: logo and version, module categories (Combat, Player, Render, Misc),
+- **Left sidebar**: logo and version, module categories (Combat, Player, Render, Misc, Anarchy, Fun),
   other pages (Editor, Configs, Friends, Settings), quick switches for Animations, Sounds
   and HUD, and your player profile.
 - **Center panel**: search bar and module cards, or the content of the selected page.
@@ -80,6 +81,36 @@ and out when GUI Animations are on. The window has three panels:
 - `Esc` closes the right panel field or keybind capture first, then closes the menu.
   Changes are saved to `config/ghostclient.json`.
 - Module keybinds work while no screen is open. Keybind toggles are saved immediately.
+
+## Added in 1.7.0 — Chaos Update
+
+This update adds a Fun category, new utility modules and new HUD widgets. Existing module
+names, keybinds, saved config keys and the black and grey GUI design are unchanged.
+
+- **New FUN category** in the existing sidebar, with the same style, dimensions and
+  navigation as the other categories. It contains 11 client-side visual modules:
+  SpinBot, MobDance, FakeThunder, FireworkShow, Confetti, FakeLagVisual, AuraParticles,
+  DeathEffect, HitEffects, KillEffects and FlightTrail. All effects are local to your
+  client; FakeLagVisual only draws an overlay and never touches the network.
+- **New useful modules**: AutoRespawn and AutoReconnect (with a retry limit), AutoTool,
+  InventorySort (sorts the main inventory while the inventory screen is open), and
+  DurabilityWarning (Render). ServerInfo (Misc) shows the server address, ping and player
+  count. Armor Status, Potion Effects and Direction HUD already exist as widgets and are
+  not duplicated as modules.
+- **New HUD widgets**: Session Info, Kill Counter, Keybind HUD, Cat, TNT Timer, Crystal
+  Timer and Pearl Timer. TNT Timer reads the real fuse of nearby primed TNT; Crystal Timer
+  shows nearby crystals and the time since one disappeared (no invented fuse time); Pearl
+  Timer shows the time since a thrown pearl appeared. Widgets use the existing position,
+  scale, opacity, visibility and save system.
+- **Widget categories**: a Fun widget group for the Cat widget.
+- Version 1.7.0, jar `wr4ith-1.7.0.jar`.
+
+### Testing status (1.7.0)
+
+- `./gradlew build` passes and runs `compatSelfTest` and `moduleAuditSelfTest` across all
+  57 modules (ids, settings, enable, disable, null world change, failure handling).
+- In-game tests were not run: this environment has no Minecraft client. Visual effects,
+  widget rendering, AutoReconnect, AutoTool and InventorySort need an in-game check.
 
 ## Added in 1.6.1 — Movement Prediction & Combat Reliability Update
 

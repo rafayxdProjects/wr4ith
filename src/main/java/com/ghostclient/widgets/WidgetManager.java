@@ -1,6 +1,7 @@
 package com.ghostclient.widgets;
 
 import com.ghostclient.GhostClient;
+import com.ghostclient.event.AttackEvent;
 import com.ghostclient.event.Render2DEvent;
 import com.ghostclient.event.TickEvent;
 import com.ghostclient.gui.ClickGui;
@@ -14,10 +15,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -45,6 +51,12 @@ public final class WidgetManager {
 	private boolean dirty;
 	private long dirtyAt;
 	private long lastFrameNanos;
+	private final Map<Integer, TrackedKill> trackedKills = new HashMap<>();
+	private ClientWorld killWorld;
+	private int sessionKills;
+
+	private record TrackedKill(Entity entity, long expiresNanos) {
+	}
 
 	public WidgetManager(GhostClient ghost) {
 		this.ghost = ghost;
@@ -130,9 +142,50 @@ public final class WidgetManager {
 		// Widgets are managed in the Widgets category of the original WR4ITH GUI. There is
 		// no separate widget screen, so this tick only saves pending changes.
 		editorKey.sync(event.client());
+		pollKills(event.client() == null ? null : event.client().world);
 		if (dirty && System.currentTimeMillis() - dirtyAt >= SAVE_DELAY_MS) {
 			saveNow();
 		}
+	}
+
+	/** Records attacks by the local player so kill widgets can count deaths. */
+	public void onAttack(AttackEvent event) {
+		if (event == null || event.client() == null || event.attacker() == null
+				|| event.attacker() != event.client().player || event.target() == event.attacker()) {
+			return;
+		}
+		if (!(event.target() instanceof LivingEntity living) || !living.isAlive() || living.isRemoved()) {
+			return;
+		}
+		trackedKills.put(living.getId(), new TrackedKill(living, System.nanoTime() + 3_000_000_000L));
+	}
+
+	private void pollKills(ClientWorld world) {
+		if (world != killWorld) {
+			killWorld = world;
+			trackedKills.clear();
+		}
+		if (trackedKills.isEmpty()) {
+			return;
+		}
+		long now = System.nanoTime();
+		Iterator<Map.Entry<Integer, TrackedKill>> iterator = trackedKills.entrySet().iterator();
+		while (iterator.hasNext()) {
+			TrackedKill tracked = iterator.next().getValue();
+			Entity entity = tracked.entity();
+			boolean gone = entity == null || world == null || entity.getEntityWorld() != world
+					|| entity.isRemoved();
+			if (entity instanceof LivingEntity living && living.isDead()) {
+				sessionKills++;
+				iterator.remove();
+			} else if (gone || now > tracked.expiresNanos()) {
+				iterator.remove();
+			}
+		}
+	}
+
+	public int getSessionKills() {
+		return sessionKills;
 	}
 
 	/** Live HUD render, called from the client event bus after the module overlays. */

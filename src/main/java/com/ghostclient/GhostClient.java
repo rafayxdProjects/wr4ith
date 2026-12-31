@@ -5,6 +5,8 @@ import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.config.ClientSettings;
 import com.ghostclient.config.ConfigManager;
 import com.ghostclient.config.ProfileManager;
+import com.ghostclient.event.AttackEvent;
+import com.ghostclient.event.DisconnectEvent;
 import com.ghostclient.event.EventBus;
 import com.ghostclient.event.Render2DEvent;
 import com.ghostclient.event.TickEvent;
@@ -18,12 +20,13 @@ import com.ghostclient.render.RenderMatrices;
 import com.ghostclient.widgets.WidgetManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.world.ClientWorld;
 
 public final class GhostClient implements ClientModInitializer {
 	public static final String MOD_ID = "ghostclient";
 	public static final String MOD_NAME = "WR4ITH";
-	public static final String MOD_VERSION = "1.6.1";
+	public static final String MOD_VERSION = "1.7.0";
 
 	private static GhostClient instance;
 
@@ -38,6 +41,7 @@ public final class GhostClient implements ClientModInitializer {
 	private ConfigManager configManager;
 	private ProfileManager profileManager;
 	private ClientWorld lastWorld;
+	private ServerInfo lastServerInfo;
 
 	@Override
 	public void onInitializeClient() {
@@ -60,6 +64,7 @@ public final class GhostClient implements ClientModInitializer {
 		eventBus.subscribe(Render2DEvent.class, hudManager::render);
 		eventBus.subscribe(Render2DEvent.class, widgetManager::render);
 		eventBus.subscribe(TickEvent.class, widgetManager::onTick);
+		eventBus.subscribe(AttackEvent.class, widgetManager::onAttack);
 
 		moduleManager.registerDefaults();
 		GuiTheme.setTheme(clientSettings.getTheme());
@@ -91,12 +96,22 @@ public final class GhostClient implements ClientModInitializer {
 
 	/** Called when a server connection becomes ready. */
 	public void onConnectionJoin() {
+		MinecraftClient client = MinecraftClient.getInstance();
+		if (client != null && client.getCurrentServerEntry() != null) {
+			lastServerInfo = client.getCurrentServerEntry();
+		}
 		CompatMonitor.onConnectionJoin();
 	}
 
 	/** Called when a server connection closes. */
 	public void onConnectionDisconnect() {
 		CompatMonitor.onConnectionDisconnect();
+		eventBus.post(new DisconnectEvent(MinecraftClient.getInstance()));
+	}
+
+	/** Server the client last joined, used by Auto Reconnect. Null on singleplayer. */
+	public ServerInfo getLastServerInfo() {
+		return lastServerInfo;
 	}
 
 	/** Called when the game client is stopping. */

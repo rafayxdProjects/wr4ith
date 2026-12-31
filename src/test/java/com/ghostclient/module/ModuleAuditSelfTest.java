@@ -24,7 +24,11 @@ public final class ModuleAuditSelfTest {
 	public static void main(String[] args) {
 		ModuleManager manager = new ModuleManager(new EventBus());
 		manager.registerDefaults();
-		check(manager.getModules().size() == 40, "40 modules registered");
+		check(manager.getModules().size() == 57, "57 modules registered");
+		check(manager.getByCategory(Category.FUN).size() == 11, "11 FUN modules registered");
+		check(manager.getById("auto_gg") != null && manager.getById("auto_gg").getCategory() == Category.COMBAT,
+				"Auto GG stays in Combat");
+		check(manager.getById("spinbot").getCategory() == Category.FUN, "SpinBot is in FUN");
 		Set<String> ids = new HashSet<>();
 		for (Module module : manager.getModules()) {
 			check(module.getId() != null && !module.getId().isBlank(), "module id present");

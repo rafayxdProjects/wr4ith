@@ -3,18 +3,25 @@ package com.ghostclient.widgets;
 import com.ghostclient.widgets.widget.ActiveModulesWidget;
 import com.ghostclient.widgets.widget.ArmorStatusWidget;
 import com.ghostclient.widgets.widget.BiomeWidget;
+import com.ghostclient.widgets.widget.CatWidget;
 import com.ghostclient.widgets.widget.ClockWidget;
 import com.ghostclient.widgets.widget.CombatStatusWidget;
 import com.ghostclient.widgets.widget.CoordinatesWidget;
+import com.ghostclient.widgets.widget.CrystalTimerWidget;
 import com.ghostclient.widgets.widget.DirectionWidget;
 import com.ghostclient.widgets.widget.FpsWidget;
 import com.ghostclient.widgets.widget.InventoryPreviewWidget;
+import com.ghostclient.widgets.widget.KeybindHudWidget;
+import com.ghostclient.widgets.widget.KillCounterWidget;
 import com.ghostclient.widgets.widget.MovementDirectionWidget;
+import com.ghostclient.widgets.widget.PearlTimerWidget;
 import com.ghostclient.widgets.widget.PingWidget;
 import com.ghostclient.widgets.widget.PlayerStatusWidget;
 import com.ghostclient.widgets.widget.PotionEffectsWidget;
+import com.ghostclient.widgets.widget.SessionInfoWidget;
 import com.ghostclient.widgets.widget.SpeedWidget;
 import com.ghostclient.widgets.widget.TargetInformationWidget;
+import com.ghostclient.widgets.widget.TntTimerWidget;
 import com.ghostclient.widgets.widget.TotemCounterWidget;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,9 +33,10 @@ import java.util.Set;
 public final class WidgetRegistry {
 	private static final Set<String> COMBAT_PRESET = Set.of(
 			"player_status", "armor_status", "potion_effects", "inventory_preview",
-			"target_information", "totem_counter", "combat_status", "active_modules");
+			"target_information", "totem_counter", "combat_status", "active_modules",
+			"kill_counter", "tnt_timer", "crystal_timer", "pearl_timer");
 	private static final Set<String> MINIMAL_PRESET = Set.of(
-			"coordinates", "direction", "biome", "speed", "fps", "ping", "clock");
+			"coordinates", "direction", "biome", "speed", "fps", "ping", "clock", "session_info");
 
 	private WidgetRegistry() {
 	}
@@ -46,15 +54,23 @@ public final class WidgetRegistry {
 		// Combat
 		widgets.add(new TargetInformationWidget());
 		widgets.add(new TotemCounterWidget());
+		widgets.add(new KillCounterWidget());
+		widgets.add(new TntTimerWidget());
+		widgets.add(new CrystalTimerWidget());
 		widgets.add(new CombatStatusWidget());
 		// Movement
 		widgets.add(new SpeedWidget());
 		widgets.add(new MovementDirectionWidget());
+		widgets.add(new PearlTimerWidget());
 		// System
 		widgets.add(new FpsWidget());
 		widgets.add(new PingWidget());
 		widgets.add(new ClockWidget());
+		widgets.add(new SessionInfoWidget());
 		widgets.add(new ActiveModulesWidget());
+		widgets.add(new KeybindHudWidget());
+		// Fun
+		widgets.add(new CatWidget());
 		return widgets;
 	}
 
