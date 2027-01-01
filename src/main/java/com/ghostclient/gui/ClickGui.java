@@ -331,6 +331,8 @@ public final class ClickGui extends Screen {
 			case MISC -> UiIcons.Icon.MISC;
 			case ANARCHY -> UiIcons.Icon.ANARCHY;
 			case FUN -> UiIcons.Icon.FUN;
+			case MOVEMENT -> UiIcons.Icon.MOVEMENT;
+			case BASE_FINDING -> UiIcons.Icon.BASE_FINDING;
 		};
 	}
 

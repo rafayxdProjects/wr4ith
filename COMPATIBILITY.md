@@ -113,3 +113,61 @@ What was checked in this environment:
 | Module failure | A failed enable could leave a module marked on and disable conflicting modules; failed disable could leave it unchanged. | Failed enable stays off without disabling others; failed disable stays off; both are recorded. Toggle sound/notification only fires on an actual change. |
 | Combat diagnostics | Attack reach skips and network errors had no dedicated events. | Added combat and network diagnostic events, deduplicated once per second and bounded by the existing 250-event limit. |
 | Profiles | Existing profiles remain Off, GrimAC, Vulcan and Spartan. Matrix v8, Intave and NoCheatPlus profiles were not added because no server was available to test them; the GUI profile list is unchanged. | Remaining issue: add and test those profiles only when a test server is available. |
+
+
+## WR4ITH 1.8 — Module compatibility labels
+
+Every module has a label from `CompatStatus`: **TESTED**, **PARTIALLY COMPATIBLE**,
+**UNSUPPORTED** or **UNTESTED**. The label is available on the module in code
+(`Module#getCompatStatus()`). A module is only marked TESTED after it was run on a real
+server; no server or Minecraft client was available for this release, so **all 85
+modules (old and new) are UNTESTED in game**. The notes below say what each module is
+designed to do and what it needs for a real test.
+
+### New in 1.8 — all UNTESTED
+
+| Category | Modules | Notes |
+| --- | --- | --- |
+| Combat | AimAssist, HoleFiller, HitSelect, AutoWeapon, Offhand | AimAssist changes view rotation only. HoleFiller uses real reach and the shared combat action claim. HitSelect filters only manual clicks. AutoWeapon changes the hotbar slot only. Offhand uses the shared safe inventory path. |
+| Movement | Sprint, Step, SafeWalk, HighJump, AirJump, Speed, Spider, ElytraFly | Set local player state or velocity only, no extra packets. Expect server corrections for Step, HighJump, AirJump, Speed, Spider and ElytraFly until tested. |
+| Render | Tracers, Nametags, Breadcrumbs, LogoutSpots | Client-side 2D overlays only. |
+| Player | AutoEat | Uses the normal item-use path and the compatibility gate. |
+| Misc | AntiAFK, ChatSuffix, ChatTimestamp, NameProtect, AutoDisconnect | ChatTimestamp and NameProtect change the chat HUD text only. ChatSuffix changes only your own outgoing chat text. AntiAFK and AutoDisconnect act on the local client. |
+| Fun | Derp | Changes view rotation only. |
+| Base Finding | GeodeFinder, StructureFinder, ChunkVisualizer, ExplorationMap | Uses only chunks the client already has loaded. GeodeFinder shows amethyst growth stage; it does not infer hidden bases or player activity. |
+
+### Existing modules (1.7 and earlier) — all UNTESTED in game
+
+Combat: triggerbot, auto_swing, kill_aura, auto_gg, hit_sound, auto_armor,
+combat_notifications, combat_statistics, auto_crystal, auto_anchor, bed_aura, self_trap,
+auto_trap, burrow, anti_surround, totem_counter, combat_targeting, combat_target_hud,
+combat_suite.
+Player: no_fall, auto_respawn, auto_reconnect, auto_tool, inventory_sort.
+Render: storage_esp, entity_esp, player_esp, crystal_esp, anchor_esp, item_esp,
+projectile_esp, spawner_esp, block_esp, durability_warning.
+Misc: chat_spammer, server_info.
+Anarchy: auto_totem, elytra_utilities, hole_esp, burrow_esp, surround, trajectory,
+entity_alerts, portal_esp, inventory_utilities, world_information.
+Fun: spinbot, mob_dance, fake_thunder, firework_show, confetti, fake_lag_visual,
+aura_particles, death_effect, hit_effects, kill_effects, flight_trail.
+
+Widgets (existing widget system, not modules) are also untested in game: the widget
+manager provides custom X/Y, independent visibility, scale, opacity and saving.
+
+### Requested modules not implemented in 1.8
+
+| Module | Category | Reason |
+| --- | --- | --- |
+| Criticals | Combat | Needs a pre-attack jump injected into the attack path; Triggerbot already has an Only Crits option. Not added as a second path. |
+| AutoShield | Combat | Shield raising needs timed item use and a shield state machine; not tested, so not added to avoid unstable use loops. |
+| Reach | Combat | Would exceed the vanilla interaction range that the 1.6 compatibility layer enforces; deliberately not added. |
+| Velocity | Combat | Needs client velocity or knockback packet handling; conflicts with the no-packet-manipulation rule. |
+| Fly, LongJump, NoSlow, Jesus | Movement | Need larger movement changes (abilities, water and item-use physics) that could not be verified without a client. |
+| Chams | Render | Needs a 3D entity render hook; the current render layer is 2D projection only. |
+| Fullbright | Render | The gamma option is clamped to its vanilla maximum; a real override needs a lightmap hook. |
+| InventoryCleaner, InventoryTweaks | Player | Would drop or move items; InventorySort and the safe inventory helpers already cover safe sorting. Not added to avoid item loss. |
+| AntiHunger, FastUse, FastPlace | Player | Need packet timing changes; conflicts with the no-packet-manipulation rule. |
+| AutoFish | Player | Needs bobber state detection that could not be tested here. |
+| BetterChat, PacketLogger, WorldTime | Misc | BetterChat and WorldTime overlap with chat/client display options; PacketLogger needs a connection-level hook. Not added. |
+| FakePlayer, CustomCape | Fun | FakePlayer needs a client-side player entity and CustomCape needs a 3D render hook; both need client testing. |
+| ChunkFinder, CaveFinder, TerrainAnalyzer | Base Finding | ChunkFinder and ChunkVisualizer overlap; CaveFinder and TerrainAnalyzer need terrain sampling that is not clearly defined. GeodeFinder, StructureFinder, ChunkVisualizer and ExplorationMap cover the defined base-finding functions. |

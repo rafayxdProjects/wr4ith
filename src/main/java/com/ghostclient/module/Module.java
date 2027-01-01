@@ -24,16 +24,23 @@ public abstract class Module {
 	private final String name;
 	private final String description;
 	private final Category category;
+	private final CompatStatus compatStatus;
 	private final Keybind keybind;
 	private final List<Setting<?>> settings = new ArrayList<>();
 	private boolean enabled;
 	private boolean expanded;
 
 	protected Module(String id, String name, String description, Category category, int defaultKey) {
+		this(id, name, description, category, defaultKey, CompatStatus.UNTESTED);
+	}
+
+	protected Module(String id, String name, String description, Category category, int defaultKey,
+			CompatStatus compatStatus) {
 		this.id = id;
 		this.name = name;
 		this.description = description;
 		this.category = category;
+		this.compatStatus = compatStatus == null ? CompatStatus.UNTESTED : compatStatus;
 		this.keybind = new Keybind(defaultKey);
 	}
 
@@ -86,6 +93,10 @@ public abstract class Module {
 
 	public Category getCategory() {
 		return category;
+	}
+
+	public CompatStatus getCompatStatus() {
+		return compatStatus;
 	}
 
 	public Keybind getKeybind() {

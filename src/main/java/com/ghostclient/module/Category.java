@@ -6,7 +6,9 @@ public enum Category {
 	RENDER("Render"),
 	MISC("Misc"),
 	ANARCHY("Anarchy"),
-	FUN("Fun");
+	FUN("Fun"),
+	MOVEMENT("Movement"),
+	BASE_FINDING("Base Finding");
 
 	private final String displayName;
 

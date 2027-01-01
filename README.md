@@ -19,6 +19,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 | Version | Minecraft | Mod loader | Jar name | Summary |
 | --- | --- | --- | --- | --- |
+| [1.8](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.8.0) | 1.21.11 | Fabric | `wr4ith-1.8.0.jar` | Module Expansion: new Movement and Base Finding categories, Combat/Render/Player/Misc/Fun additions and 3 new HUD widgets. |
 | [1.7](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.7.0) | 1.21.11 | Fabric | `wr4ith-1.7.0.jar` | Chaos Update: new FUN category with 11 visual modules, 6 useful modules and 7 new HUD widgets. |
 | [1.6](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.6) | 1.21.11 | Fabric | `wr4ith-1.6.jar` | Anti-Cheat Compatibility & Anarchy Update: test profiles, diagnostics, safe inventory path and audit fixes. |
 | [1.5](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.5) | 1.21.11 | Fabric | `wr4ith-1.5.jar` | Anarchy Update: Anarchy section in the WR4ITH GUI (Left Alt), 10 Anarchy modules and a Widgets category. |
@@ -31,7 +32,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 Download the newest jar from the [latest release](https://github.com/rafayxdProjects/wr4ith/releases/latest).
-The source code in this repository is version 1.7.0.
+The source code in this repository is version 1.8.0.
 
 ## Build
 
@@ -41,7 +42,7 @@ Requirements: **JDK 21** and an internet connection for the first build.
 ./gradlew build
 ```
 
-The mod jar is written to `build/libs/wr4ith-1.7.0.jar` (ignore the `-sources` jar).
+The mod jar is written to `build/libs/wr4ith-1.8.0.jar` (ignore the `-sources` jar).
 On Windows use `gradlew.bat build`.
 
 To try it in a development client:
@@ -53,7 +54,7 @@ To try it in a development client:
 ### Install
 
 1. Install Fabric Loader 0.18 or newer for Minecraft 1.21.11.
-2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.7.0.jar` in `.minecraft/mods`.
+2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.8.0.jar` in `.minecraft/mods`.
 3. Start the game.
 
 ## Usage
@@ -61,7 +62,7 @@ To try it in a development client:
 Press **Right Shift** in game to open or close the menu. The menu fades and scales in
 and out when GUI Animations are on. The window has three panels:
 
-- **Left sidebar**: logo and version, module categories (Combat, Player, Render, Misc, Anarchy, Fun),
+- **Left sidebar**: logo and version, module categories (Combat, Player, Render, Misc, Anarchy, Fun, Movement, Base Finding),
   other pages (Editor, Configs, Friends, Settings), quick switches for Animations, Sounds
   and HUD, and your player profile.
 - **Center panel**: search bar and module cards, or the content of the selected page.
@@ -81,6 +82,39 @@ and out when GUI Animations are on. The window has three panels:
 - `Esc` closes the right panel field or keybind capture first, then closes the menu.
   Changes are saved to `config/ghostclient.json`.
 - Module keybinds work while no screen is open. Keybind toggles are saved immediately.
+
+## Added in 1.8.0 — Module Expansion
+
+This update expands the existing client with new modules, two new categories and three
+new widgets. No existing module, category name, keybind, config key, widget or GUI
+dimension/colour was changed. The menu keeps its three-panel layout and style.
+
+- **New categories**: Movement and Base Finding, added to the existing sidebar with
+  matching icons. HUD widgets stay in the existing Widgets page, not in a new module
+  category.
+- **Combat**: AimAssist, HoleFiller, HitSelect, AutoWeapon, Offhand. AutoCrystal, AutoTotem,
+  AutoTrap, Surround, SelfTrap and Triggerbot already existed and are reused.
+- **Movement**: Sprint, Step, SafeWalk, HighJump, AirJump, Speed, Spider, ElytraFly.
+  NoFall already exists in Player and stays there.
+- **Render**: Tracers, Nametags, Breadcrumbs, LogoutSpots. PlayerESP, StorageESP, ItemESP,
+  HoleESP, BlockESP, ProjectileESP and Trajectory (Anarchy) already existed and are reused.
+- **Player**: AutoEat. AutoRespawn, AutoReconnect, AutoArmor, InventorySort and NoFall
+  already existed and are reused.
+- **Misc**: AntiAFK, ChatSuffix, ChatTimestamp, NameProtect, AutoDisconnect. AutoGG stays
+  in Combat; EntityAlerts already exists in Anarchy.
+- **Fun**: Derp. SpinBot, DeathEffect and HitEffects already existed and are reused.
+- **Base Finding**: GeodeFinder, StructureFinder, ChunkVisualizer, ExplorationMap. PortalESP
+  already exists in Anarchy. GeodeFinder scans only loaded chunks and shows the amethyst
+  growth stage; bud growth does not prove player presence or a nearby base.
+- **New widgets** in the existing widget system (custom X/Y, scale, opacity, saving):
+  Keystrokes, CPS and Server Info.
+- **Compatibility labels**: every module now reports a compatibility status (Tested,
+  Partially Compatible, Unsupported, Untested). All modules are **Untested** in game
+  because no Minecraft client or server was available here.
+- **Tests**: `./gradlew build` passes; `compatSelfTest` has 82 checks and
+  `moduleAuditSelfTest` has 1669 checks over 85 modules. In-game behaviour was not
+  run-tested.
+- Version 1.8.0, jar `wr4ith-1.8.0.jar`.
 
 ## Added in 1.7.0 — Chaos Update
 

@@ -24,8 +24,10 @@ public final class ModuleAuditSelfTest {
 	public static void main(String[] args) {
 		ModuleManager manager = new ModuleManager(new EventBus());
 		manager.registerDefaults();
-		check(manager.getModules().size() == 57, "57 modules registered");
-		check(manager.getByCategory(Category.FUN).size() == 11, "11 FUN modules registered");
+		check(manager.getModules().size() == 85, "85 modules registered");
+		check(manager.getByCategory(Category.FUN).size() == 12, "12 FUN modules registered");
+		check(manager.getByCategory(Category.MOVEMENT).size() == 8, "8 MOVEMENT modules registered");
+		check(manager.getByCategory(Category.BASE_FINDING).size() == 4, "4 BASE_FINDING modules registered");
 		check(manager.getById("auto_gg") != null && manager.getById("auto_gg").getCategory() == Category.COMBAT,
 				"Auto GG stays in Combat");
 		check(manager.getById("spinbot").getCategory() == Category.FUN, "SpinBot is in FUN");
@@ -35,6 +37,7 @@ public final class ModuleAuditSelfTest {
 			check(ids.add(module.getId()), "unique module id " + module.getId());
 			check(module.getName() != null && !module.getName().isBlank(), "module name present");
 			check(module.getCategory() != null, "module category present");
+			check(module.getCompatStatus() != null, "module compatibility status present: " + module.getId());
 			checkSettings(module);
 			module.setEnabled(true);
 			check(module.isEnabled(), "module enables cleanly: " + module.getId());

@@ -4,6 +4,8 @@ import com.ghostclient.GhostClient;
 import com.ghostclient.compat.ActionType;
 import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.event.AttackEvent;
+import com.ghostclient.module.Module;
+import com.ghostclient.module.combat.HitSelectModule;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayerInteractionManager;
@@ -32,6 +34,15 @@ public abstract class ClientPlayerInteractionManagerMixin {
 	private void ghostclient$onAttack(PlayerEntity player, Entity target, CallbackInfo ci) {
 		GhostClient ghost = GhostClient.get();
 		if (ghost != null && target != null) {
+			// HitSelect only filters direct manual clicks, never automated module attacks.
+			if (CompatMonitor.currentModuleId() == null && ghost.getModuleManager() != null) {
+				Module hitSelect = ghost.getModuleManager().getById("hit_select");
+				if (hitSelect instanceof HitSelectModule select && select.isEnabled()
+						&& select.shouldCancelAttack(MinecraftClient.getInstance().player)) {
+					ci.cancel();
+					return;
+				}
+			}
 			double reach = player == null ? 0.0 : player.distanceTo(target);
 			if (!CompatMonitor.allowAction(ActionType.ATTACK, reach)) {
 				ci.cancel();

@@ -3,6 +3,22 @@
 All versions of WR4ITH target **Minecraft 1.21.11** with the **Fabric** mod loader.
 Required: Java 21, Fabric Loader 0.18+ and Fabric API 0.141.7+1.21.11.
 
+## 1.8.0 — Module Expansion
+
+- New categories: **MOVEMENT** and **BASE_FINDING** in the existing sidebar. Icons and category count use the existing GUI code; no GUI size, colour, layout or click behaviour changed. HUD widgets stay in the existing Widgets page (no second HUD framework and no duplicate module category).
+- Combat additions (5): AimAssist (view rotation only), HoleFiller (fills safe holes near the target from your own blocks, real reach checks), HitSelect (cancels manual clicks until the attack cooldown is ready; automatic module attacks are not affected), AutoWeapon (selects the best hotbar weapon near a target), Offhand (keeps a chosen item in the offhand via the shared safe inventory path). Reused existing: AutoCrystal, AutoTotem, AutoTrap, Surround, SelfTrap, Triggerbot, Kill Aura and the rest of the 1.7 combat set.
+- Movement additions (8): Sprint, Step (step-height attribute, restored on disable), SafeWalk (sneaks near ledges), HighJump, AirJump, Speed, Spider, ElytraFly. NoFall stays in Player. These modules change only local player state or velocity and send no extra packets; they are untested against servers.
+- Render additions (4): Tracers, Nametags, Breadcrumbs, LogoutSpots. All are 2D overlays using the existing projection helper; LogoutSpots clears on world change. Reused existing: PlayerESP, StorageESP, ItemESP, HoleESP, BlockESP, ProjectileESP and Trajectory (Anarchy).
+- Player additions (1): AutoEat (uses the normal item-use path for food when hunger is low). Reused: AutoRespawn, AutoReconnect, AutoArmor, InventorySort, NoFall.
+- Misc additions (5): AntiAFK, ChatSuffix (outgoing chat text only, commands unchanged), ChatTimestamp (chat HUD display only), NameProtect (chat HUD display only), AutoDisconnect (health threshold). Reused: AutoGG (Combat), EntityAlerts (Anarchy), ChatSpammer, ServerInfo.
+- Fun additions (1): Derp (view wobble/spin). Reused: SpinBot, DeathEffect, HitEffects and the rest of the FUN set.
+- Base Finding additions (4): GeodeFinder (amethyst block scan of loaded chunks with purple chunk highlight, growth stage, distance, chunk borders and optional tracers), StructureFinder (structure starts from client chunk data), ChunkVisualizer (chunk border lines), ExplorationMap (session map of visited chunks). PortalESP already exists in Anarchy. GeodeFinder does not infer hidden bases: bud growth is shown as growth stage only.
+- New HUD widgets (3) in the existing widget manager: Keystrokes, CPS, Server Info. They use the existing position/scale/opacity/visibility/save system and do not overlap by default.
+- Compatibility labels: new enum `CompatStatus` (Tested, Partially Compatible, Unsupported, Untested) with `Module#getCompatStatus()`. Every module, old and new, currently reports **Untested** in game; see COMPATIBILITY.md.
+- Not implemented and documented instead of faked: Criticals, AutoShield, Reach, Velocity (Combat); Fly, LongJump, NoSlow, Jesus (Movement); Chams, Fullbright (Render); InventoryCleaner, InventoryTweaks, AntiHunger, FastUse, FastPlace, AutoFish (Player); BetterChat, PacketLogger, WorldTime (Misc); FakePlayer, CustomCape (Fun); ChunkFinder, CaveFinder, TerrainAnalyzer (Base Finding). Reasons are in COMPATIBILITY.md.
+- Tests: `./gradlew build` passes; `compatSelfTest`: 82 checks; `moduleAuditSelfTest`: 1669 checks over 85 modules including compatibility status presence. In-game behaviour, GUI and anti-cheat compatibility were not run-tested.
+- Version 1.8.0, jar `wr4ith-1.8.0.jar`.
+
 ## 1.7.0 — Chaos Update
 
 - New FUN category in the existing GUI sidebar (same style, size and navigation). It holds 11 new client-side visual modules: SpinBot, MobDance, FakeThunder, FireworkShow, Confetti, FakeLagVisual, AuraParticles, DeathEffect, HitEffects, KillEffects and FlightTrail. All effects are local particles, sounds or overlays; FakeLagVisual never touches the network. Each module has settings and clears its state on disable and world change.

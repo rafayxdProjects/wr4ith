@@ -7,17 +7,20 @@ import com.ghostclient.widgets.widget.CatWidget;
 import com.ghostclient.widgets.widget.ClockWidget;
 import com.ghostclient.widgets.widget.CombatStatusWidget;
 import com.ghostclient.widgets.widget.CoordinatesWidget;
+import com.ghostclient.widgets.widget.CpsWidget;
 import com.ghostclient.widgets.widget.CrystalTimerWidget;
 import com.ghostclient.widgets.widget.DirectionWidget;
 import com.ghostclient.widgets.widget.FpsWidget;
 import com.ghostclient.widgets.widget.InventoryPreviewWidget;
 import com.ghostclient.widgets.widget.KeybindHudWidget;
+import com.ghostclient.widgets.widget.KeystrokesWidget;
 import com.ghostclient.widgets.widget.KillCounterWidget;
 import com.ghostclient.widgets.widget.MovementDirectionWidget;
 import com.ghostclient.widgets.widget.PearlTimerWidget;
 import com.ghostclient.widgets.widget.PingWidget;
 import com.ghostclient.widgets.widget.PlayerStatusWidget;
 import com.ghostclient.widgets.widget.PotionEffectsWidget;
+import com.ghostclient.widgets.widget.ServerInfoWidget;
 import com.ghostclient.widgets.widget.SessionInfoWidget;
 import com.ghostclient.widgets.widget.SpeedWidget;
 import com.ghostclient.widgets.widget.TargetInformationWidget;
@@ -62,6 +65,7 @@ public final class WidgetRegistry {
 		widgets.add(new SpeedWidget());
 		widgets.add(new MovementDirectionWidget());
 		widgets.add(new PearlTimerWidget());
+		widgets.add(new KeystrokesWidget());
 		// System
 		widgets.add(new FpsWidget());
 		widgets.add(new PingWidget());
@@ -69,6 +73,8 @@ public final class WidgetRegistry {
 		widgets.add(new SessionInfoWidget());
 		widgets.add(new ActiveModulesWidget());
 		widgets.add(new KeybindHudWidget());
+		widgets.add(new CpsWidget());
+		widgets.add(new ServerInfoWidget());
 		// Fun
 		widgets.add(new CatWidget());
 		return widgets;
