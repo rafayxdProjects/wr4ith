@@ -3,6 +3,7 @@ package com.ghostclient.mixin;
 import com.ghostclient.GhostClient;
 import com.ghostclient.event.ChatMessageEvent;
 import com.ghostclient.module.Module;
+import com.ghostclient.module.misc.BetterChatModule;
 import com.ghostclient.module.misc.ChatTimestampModule;
 import com.ghostclient.module.misc.NameProtectModule;
 import net.minecraft.client.gui.hud.ChatHud;
@@ -12,6 +13,8 @@ import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Constant;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -56,5 +59,18 @@ public abstract class ChatHudMixin {
 			result = module.applyProtection(result);
 		}
 		return result;
+	}
+
+	/** BetterChat raises the chat history limit with the configured line count. */
+	@ModifyConstant(method = "addMessage(Lnet/minecraft/client/gui/hud/ChatHudLine;)V", constant = @Constant(intValue = 100))
+	private int ghostclient$chatHistoryLimit(int original) {
+		GhostClient ghost = GhostClient.get();
+		if (ghost != null && ghost.getModuleManager() != null) {
+			Module module = ghost.getModuleManager().getById("better_chat");
+			if (module instanceof BetterChatModule better && better.isEnabled()) {
+				return better.getHistoryLimit();
+			}
+		}
+		return original;
 	}
 }

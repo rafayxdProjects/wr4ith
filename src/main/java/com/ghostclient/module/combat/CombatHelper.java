@@ -2,6 +2,7 @@ package com.ghostclient.module.combat;
 
 import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.compat.SafeInventory;
+import com.ghostclient.module.fun.FakePlayerModule;
 import java.util.function.Predicate;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
@@ -82,7 +83,8 @@ public final class CombatHelper {
 			if (!(entity instanceof LivingEntity living) || living == player) {
 				continue;
 			}
-			if (living instanceof ArmorStandEntity || !living.isAlive() || living.isRemoved() || living.isSpectator()) {
+			if (living instanceof ArmorStandEntity || !living.isAlive() || living.isRemoved() || living.isSpectator()
+					|| FakePlayerModule.isFake(living)) {
 				continue;
 			}
 			if (playersOnly && !(living instanceof PlayerEntity)) {
@@ -106,7 +108,8 @@ public final class CombatHelper {
 			if (!(entity instanceof LivingEntity living) || living == player) {
 				continue;
 			}
-			if (living instanceof ArmorStandEntity || !living.isAlive() || living.isRemoved() || living.isSpectator()) {
+			if (living instanceof ArmorStandEntity || !living.isAlive() || living.isRemoved() || living.isSpectator()
+					|| FakePlayerModule.isFake(living)) {
 				continue;
 			}
 			if (playersOnly && !(living instanceof PlayerEntity)) {

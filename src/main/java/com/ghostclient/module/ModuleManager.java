@@ -16,16 +16,20 @@ import com.ghostclient.module.anarchy.InventoryUtilitiesModule;
 import com.ghostclient.module.anarchy.PortalEspModule;
 import com.ghostclient.module.anarchy.TrajectoryModule;
 import com.ghostclient.module.anarchy.WorldInformationModule;
+import com.ghostclient.module.base.CaveFinderModule;
+import com.ghostclient.module.base.ChunkFinderModule;
 import com.ghostclient.module.base.ChunkVisualizerModule;
 import com.ghostclient.module.base.ExplorationMapModule;
 import com.ghostclient.module.base.GeodeFinderModule;
 import com.ghostclient.module.base.StructureFinderModule;
+import com.ghostclient.module.base.TerrainAnalyzerModule;
 import com.ghostclient.module.combat.AimAssistModule;
 import com.ghostclient.module.combat.AntiSurroundModule;
 import com.ghostclient.module.combat.AutoAnchorModule;
 import com.ghostclient.module.combat.AutoArmorModule;
 import com.ghostclient.module.combat.AutoCrystalModule;
 import com.ghostclient.module.combat.AutoGgModule;
+import com.ghostclient.module.combat.AutoShieldModule;
 import com.ghostclient.module.combat.AutoSwingModule;
 import com.ghostclient.module.combat.AutoTotemModule;
 import com.ghostclient.module.combat.AutoTrapModule;
@@ -36,6 +40,7 @@ import com.ghostclient.module.combat.CombatStatisticsModule;
 import com.ghostclient.module.combat.CombatSuiteModule;
 import com.ghostclient.module.combat.CombatTargetHudModule;
 import com.ghostclient.module.combat.CombatTargetingModule;
+import com.ghostclient.module.combat.CriticalsModule;
 import com.ghostclient.module.combat.HitSoundModule;
 import com.ghostclient.module.combat.KillAuraModule;
 import com.ghostclient.module.combat.SelfTrapModule;
@@ -45,11 +50,15 @@ import com.ghostclient.module.combat.AutoWeaponModule;
 import com.ghostclient.module.combat.HitSelectModule;
 import com.ghostclient.module.combat.HoleFillerModule;
 import com.ghostclient.module.combat.OffhandModule;
+import com.ghostclient.module.combat.ReachModule;
 import com.ghostclient.module.combat.TriggerbotModule;
+import com.ghostclient.module.combat.VelocityModule;
 import com.ghostclient.module.fun.AuraParticlesModule;
 import com.ghostclient.module.fun.DerpModule;
 import com.ghostclient.module.fun.ConfettiModule;
+import com.ghostclient.module.fun.CustomCapeModule;
 import com.ghostclient.module.fun.DeathEffectModule;
+import com.ghostclient.module.fun.FakePlayerModule;
 import com.ghostclient.module.fun.FakeLagVisualModule;
 import com.ghostclient.module.fun.FakeThunderModule;
 import com.ghostclient.module.fun.FireworkShowModule;
@@ -60,31 +69,46 @@ import com.ghostclient.module.fun.MobDanceModule;
 import com.ghostclient.module.fun.SpinBotModule;
 import com.ghostclient.module.misc.AntiAfkModule;
 import com.ghostclient.module.misc.AutoDisconnectModule;
+import com.ghostclient.module.misc.BetterChatModule;
 import com.ghostclient.module.misc.ChatSpammerModule;
 import com.ghostclient.module.misc.ChatSuffixModule;
 import com.ghostclient.module.misc.ChatTimestampModule;
 import com.ghostclient.module.misc.NameProtectModule;
+import com.ghostclient.module.misc.PacketLoggerModule;
 import com.ghostclient.module.misc.ServerInfoModule;
+import com.ghostclient.module.misc.WorldTimeModule;
 import com.ghostclient.module.movement.AirJumpModule;
 import com.ghostclient.module.movement.ElytraFlyModule;
+import com.ghostclient.module.movement.FlyModule;
 import com.ghostclient.module.movement.HighJumpModule;
+import com.ghostclient.module.movement.JesusModule;
+import com.ghostclient.module.movement.LongJumpModule;
+import com.ghostclient.module.movement.NoSlowModule;
 import com.ghostclient.module.movement.SafeWalkModule;
 import com.ghostclient.module.movement.SpeedModule;
 import com.ghostclient.module.movement.SpiderModule;
 import com.ghostclient.module.movement.SprintModule;
 import com.ghostclient.module.movement.StepModule;
+import com.ghostclient.module.player.AntiHungerModule;
 import com.ghostclient.module.player.AutoEatModule;
+import com.ghostclient.module.player.AutoFishModule;
 import com.ghostclient.module.player.AutoReconnectModule;
 import com.ghostclient.module.player.AutoRespawnModule;
 import com.ghostclient.module.player.AutoToolModule;
+import com.ghostclient.module.player.FastPlaceModule;
+import com.ghostclient.module.player.FastUseModule;
+import com.ghostclient.module.player.InventoryCleanerModule;
 import com.ghostclient.module.player.InventorySortModule;
+import com.ghostclient.module.player.InventoryTweaksModule;
 import com.ghostclient.module.player.NoFallModule;
 import com.ghostclient.module.render.AnchorEspModule;
 import com.ghostclient.module.render.DurabilityWarningModule;
 import com.ghostclient.module.render.BlockEspModule;
 import com.ghostclient.module.render.BreadcrumbsModule;
+import com.ghostclient.module.render.ChamsModule;
 import com.ghostclient.module.render.CrystalEspModule;
 import com.ghostclient.module.render.EntityEspModule;
+import com.ghostclient.module.render.FullbrightModule;
 import com.ghostclient.module.render.HoleEspModule;
 import com.ghostclient.module.render.ItemEspModule;
 import com.ghostclient.module.render.LogoutSpotsModule;
@@ -145,6 +169,10 @@ public final class ModuleManager {
 		register(new HitSelectModule());
 		register(new AutoWeaponModule());
 		register(new OffhandModule());
+		register(new CriticalsModule());
+		register(new AutoShieldModule());
+		register(new ReachModule());
+		register(new VelocityModule());
 		// Registered last so a config load lets it read the saved states of the other modules.
 		register(new CombatSuiteModule());
 		// Anarchy
@@ -165,6 +193,12 @@ public final class ModuleManager {
 		register(new AutoToolModule());
 		register(new InventorySortModule());
 		register(new AutoEatModule());
+		register(new InventoryCleanerModule());
+		register(new InventoryTweaksModule());
+		register(new AntiHungerModule());
+		register(new FastUseModule());
+		register(new FastPlaceModule());
+		register(new AutoFishModule());
 		// Movement
 		register(new SprintModule());
 		register(new StepModule());
@@ -174,6 +208,10 @@ public final class ModuleManager {
 		register(new SpeedModule());
 		register(new SpiderModule());
 		register(new ElytraFlyModule());
+		register(new FlyModule());
+		register(new LongJumpModule());
+		register(new NoSlowModule());
+		register(new JesusModule());
 		// Render
 		register(new StorageEspModule());
 		register(new EntityEspModule());
@@ -189,6 +227,8 @@ public final class ModuleManager {
 		register(new NametagsModule());
 		register(new BreadcrumbsModule());
 		register(new LogoutSpotsModule());
+		register(new ChamsModule());
+		register(new FullbrightModule());
 		// Misc
 		register(new ChatSpammerModule());
 		register(new ServerInfoModule());
@@ -197,6 +237,9 @@ public final class ModuleManager {
 		register(new ChatTimestampModule());
 		register(new NameProtectModule());
 		register(new AutoDisconnectModule());
+		register(new BetterChatModule());
+		register(new PacketLoggerModule());
+		register(new WorldTimeModule());
 		// Fun
 		register(new SpinBotModule());
 		register(new MobDanceModule());
@@ -210,11 +253,16 @@ public final class ModuleManager {
 		register(new KillEffectsModule());
 		register(new FlightTrailModule());
 		register(new DerpModule());
+		register(new FakePlayerModule());
+		register(new CustomCapeModule());
 		// Base Finding
 		register(new GeodeFinderModule());
 		register(new StructureFinderModule());
 		register(new ChunkVisualizerModule());
 		register(new ExplorationMapModule());
+		register(new ChunkFinderModule());
+		register(new CaveFinderModule());
+		register(new TerrainAnalyzerModule());
 	}
 
 	public <T extends Module> T register(T module) {

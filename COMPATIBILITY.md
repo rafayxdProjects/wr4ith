@@ -154,7 +154,7 @@ aura_particles, death_effect, hit_effects, kill_effects, flight_trail.
 Widgets (existing widget system, not modules) are also untested in game: the widget
 manager provides custom X/Y, independent visibility, scale, opacity and saving.
 
-### Requested modules not implemented in 1.8
+### Requested modules not implemented in 1.8 (all implemented in 1.8.1 — see the 1.8.1 section below)
 
 | Module | Category | Reason |
 | --- | --- | --- |
@@ -171,3 +171,80 @@ manager provides custom X/Y, independent visibility, scale, opacity and saving.
 | BetterChat, PacketLogger, WorldTime | Misc | BetterChat and WorldTime overlap with chat/client display options; PacketLogger needs a connection-level hook. Not added. |
 | FakePlayer, CustomCape | Fun | FakePlayer needs a client-side player entity and CustomCape needs a 3D render hook; both need client testing. |
 | ChunkFinder, CaveFinder, TerrainAnalyzer | Base Finding | ChunkFinder and ChunkVisualizer overlap; CaveFinder and TerrainAnalyzer need terrain sampling that is not clearly defined. GeodeFinder, StructureFinder, ChunkVisualizer and ExplorationMap cover the defined base-finding functions. |
+
+## WR4ITH 1.8.1 — Human aim and module completion
+
+This release adds no anti-cheat bypass or packet hiding. Actions that already pass through
+the compatibility monitor (attacks, item use, inventory clicks, movement packets) still
+pass through it. Several new modules change local player state or timing that a server can
+see and reject. Every module, old and new, is **UNTESTED in game** because no Minecraft
+client or server was available in this build environment.
+
+### Human aim (Kill Aura and Triggerbot)
+
+`combat/HumanRotation` is shared by both modules. It changes only the local view rotation;
+it sends no packets and never attacks. For each target it:
+
+1. Waits a reaction time (`Reaction (ms)` plus a small random range) when a new target appears.
+2. Turns with a fast start and a slow finish near the target (`Rotation Speed`).
+3. Adds a small overshoot on a new target that settles back over a few ticks.
+4. Adds small camera noise (`Aim Jitter`) and short random pauses while turning.
+5. Rounds each turn to the mouse sensitivity step grid from the current Mouse Sensitivity option.
+
+Kill Aura's default `Rotation` is now `Human`; `None`, `Snap` and `Smooth` still work and
+saved values load unchanged. Triggerbot's new `Rotation` default is `Human` (`None`,
+`Smooth`, `Human`); it turns toward the hovered entity and attacks only after the view has
+settled. AimAssist is not changed.
+
+### Modules implemented in 1.8.1 — all UNTESTED
+
+| Category | Module | What it does | Risk or limit |
+| --- | --- | --- | --- |
+| Combat | Criticals | Holds the first attack, jumps once, then sends the attack again while falling. | Normal jump and attack path, no extra packets. Jump can be blocked by a low ceiling; the held attack is then dropped. Some servers check critical hits. |
+| Combat | AutoShield | Raises a shield near a target or an incoming projectile; lowers it when clear. | Uses the normal item use path through the compatibility gate. `stopUsingItem` is sent when the manual use key is not held. |
+| Combat | Reach | Raises the local entity interaction range by 0.25 to 3.0 blocks; restores the original on disable. | Server reach checks can reject or correct attacks. Non-Off profiles refuse attacks above their reach cap (4.5). |
+| Combat | Velocity | Scales incoming knockback for the local player (`Horizontal %`, `Vertical %`). | Changes local velocity only; no packet is modified. Servers can correct the position. |
+| Movement | Fly | Turns on local vanilla flying via player abilities; hold jump in the air to start, land to stop. | The server does not grant flight. Expect corrections or a kick unless the server allows it. |
+| Movement | LongJump | Adds a forward push on a normal jump (`Jump Boost`, optional sprint requirement). | Local velocity only. Servers can correct the extra distance. |
+| Movement | NoSlow | Raises ground velocity toward walking speed while using an item. | Local velocity only. Servers can correct the extra speed. |
+| Movement | Jesus | Pushes up at the water surface so you can move across water; sneak to swim. | Local velocity only. Not a true water-walk block; servers can correct it. |
+| Render | Chams | Sets the vanilla glow flag on nearby entities so their outline shows through walls. | Local entity state only, restored for every entity on disable or world change. Uses the glow outline, not a texture recolour. |
+| Render | Fullbright | Writes the gamma option above its normal maximum (1.0 to 15.0); restores the saved value on disable. | Client display only. The option validator is bypassed with an accessor mixin. |
+| Player | InventoryCleaner | Drops common junk (optionally extra junk) one stack at a time. | Uses the shared safe drop path. Check the filter before enabling: dropped items are lost. |
+| Player | InventoryTweaks | Swaps a low hotbar stack with a larger stack of the same item from the main inventory. | Uses the shared safe hotbar swap and waits between swaps. |
+| Player | AntiHunger | Sends an on-ground=false movement packet while sprinting on the ground. | Non-Off compatibility profiles refuse movement packets. Servers with movement checks can correct or reject it. |
+| Player | FastUse | Lowers the local item use counter for food and potions by the chosen speed. | Client counter only; the server keeps its own timer and can ignore the faster finish. |
+| Player | FastPlace | Lowers the local item use cooldown while holding a block. | Client cooldown only; a server can still limit placement rate. |
+| Player | AutoFish | Casts a rod, reels when the bobber dips, recasts after a delay. | Uses the normal item use path through the compatibility gate. Bobber bite detection uses the bobber velocity change. |
+| Misc | BetterChat | Raises the chat history limit from 100 to between 100 and 2000 lines. | Chat HUD display only. Existing lines above the new limit are not restored. |
+| Misc | PacketLogger | Logs incoming and outgoing packet class names to the game log, at most 120 lines per second. | Read-only. Logs can be large; turn it off when not needed. |
+| Misc | WorldTime | Overlay panel with the world day and time and the real clock. | Display only; the world time is the client's current time value. |
+| Fun | FakePlayer | Spawns one client-side fake player entity near you (optional follow and sneak). | Never sent to the server; combat target search ignores it. It has no skin entry, so the default skin is used. |
+| Fun | CustomCape | Shows your own 64x32 PNG cape from `config/wr4ith-cape.png`, or a built-in cape when the file is missing or not 64x32. | Local skin hook only; other players do not see it. |
+| Base Finding | ChunkFinder | Marks loaded chunks that contain ancient debris, diamond ore, emerald ore or a spawner. | Loaded chunks only; no seed lookup or server query. |
+| Base Finding | CaveFinder | Marks underground air pockets with a solid roof and a solid floor in loaded chunks. | Sampled columns in loaded chunks only. A find is a cave opening, not proof of a base. |
+| Base Finding | TerrainAnalyzer | Overlay with terrain class, average height, height range, flat share and water share. | Sampled surface heights in loaded chunks only. |
+
+### Mixins added in 1.8.1
+
+| Mixin | Target | Purpose |
+| --- | --- | --- |
+| `EntityMixin` | `Entity.setVelocityClient(Vec3d)` | Scales knockback for the local player only (Velocity). |
+| `LivingEntityAccessor` | `LivingEntity.itemUseTimeLeft` | Sets the local item use counter (FastUse). |
+| `MinecraftClientAccessor` | `MinecraftClient.itemUseCooldown` | Lowers the local place cooldown (FastPlace). |
+| `SimpleOptionAccessor` | `SimpleOption.value` | Writes the raw gamma value (Fullbright). |
+| `ClientConnectionMixin` | `ClientConnection.send`, `channelRead0` | Logs packet class names (PacketLogger); packets are not changed. |
+| `AbstractClientPlayerEntityMixin` | `AbstractClientPlayerEntity.getSkin` | Replaces the local cape texture (CustomCape). |
+
+Changed existing mixins: `ChatHudMixin` sets the chat history limit (BetterChat).
+`ClientPlayerInteractionManagerMixin` asks Criticals before an attack is sent.
+
+### Test results in this build environment
+
+- `./gradlew clean build` passes for WR4ITH 1.8.1.
+- `compatSelfTest` passes 82 checks.
+- `moduleAuditSelfTest` passes 2059 headless checks over 109 modules: ids, settings, enable,
+  disable, null world change, failure handling, default Human rotation on Kill Aura and
+  Triggerbot, and the human aim mouse step.
+- In-game module actions, the new mixins in a live client, GUI rendering and all anti-cheat
+  compatibility results were **not run-tested**.

@@ -1,5 +1,6 @@
 package com.ghostclient.module;
 
+import com.ghostclient.combat.HumanRotation;
 import com.ghostclient.compat.ModuleDiagnostics;
 import com.ghostclient.event.EventBus;
 import com.ghostclient.setting.BoolSetting;
@@ -24,10 +25,19 @@ public final class ModuleAuditSelfTest {
 	public static void main(String[] args) {
 		ModuleManager manager = new ModuleManager(new EventBus());
 		manager.registerDefaults();
-		check(manager.getModules().size() == 85, "85 modules registered");
-		check(manager.getByCategory(Category.FUN).size() == 12, "12 FUN modules registered");
-		check(manager.getByCategory(Category.MOVEMENT).size() == 8, "8 MOVEMENT modules registered");
-		check(manager.getByCategory(Category.BASE_FINDING).size() == 4, "4 BASE_FINDING modules registered");
+		check(manager.getModules().size() == 109, "109 modules registered");
+		check(manager.getByCategory(Category.COMBAT).size() == 28, "28 COMBAT modules registered");
+		check(manager.getByCategory(Category.PLAYER).size() == 12, "12 PLAYER modules registered");
+		check(manager.getByCategory(Category.RENDER).size() == 16, "16 RENDER modules registered");
+		check(manager.getByCategory(Category.MISC).size() == 10, "10 MISC modules registered");
+		check(manager.getByCategory(Category.FUN).size() == 14, "14 FUN modules registered");
+		check(manager.getByCategory(Category.MOVEMENT).size() == 12, "12 MOVEMENT modules registered");
+		check(manager.getByCategory(Category.BASE_FINDING).size() == 7, "7 BASE_FINDING modules registered");
+		check(settingValue(new com.ghostclient.module.combat.KillAuraModule(), "rotation").equals("Human"),
+				"Kill Aura defaults to Human rotation");
+		check(settingValue(new com.ghostclient.module.combat.TriggerbotModule(), "rotation").equals("Human"),
+				"Triggerbot defaults to Human rotation");
+		check(HumanRotation.mouseStepDegrees(null) > 0.0F, "human aim mouse step is positive");
 		check(manager.getById("auto_gg") != null && manager.getById("auto_gg").getCategory() == Category.COMBAT,
 				"Auto GG stays in Combat");
 		check(manager.getById("spinbot").getCategory() == Category.FUN, "SpinBot is in FUN");
@@ -49,6 +59,15 @@ public final class ModuleAuditSelfTest {
 		failingEnableLeavesModuleOff();
 		failingDisableLeavesModuleOff();
 		System.out.println("ModuleAuditSelfTest: " + passed + " checks passed.");
+	}
+
+	private static Object settingValue(Module module, String id) {
+		for (Setting<?> setting : module.getSettings()) {
+			if (setting.getId().equals(id)) {
+				return setting.getValue();
+			}
+		}
+		return null;
 	}
 
 	private static void checkSettings(Module module) {

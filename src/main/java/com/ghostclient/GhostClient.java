@@ -26,7 +26,7 @@ import net.minecraft.client.world.ClientWorld;
 public final class GhostClient implements ClientModInitializer {
 	public static final String MOD_ID = "ghostclient";
 	public static final String MOD_NAME = "WR4ITH";
-	public static final String MOD_VERSION = "1.8.0";
+	public static final String MOD_VERSION = "1.8.1";
 
 	private static GhostClient instance;
 

@@ -6,6 +6,7 @@ import com.ghostclient.module.Module;
 import com.ghostclient.module.ModuleManager;
 import com.ghostclient.module.combat.CombatHelper;
 import com.ghostclient.module.combat.CombatTargetingModule;
+import com.ghostclient.module.fun.FakePlayerModule;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.MinecraftClient;
@@ -72,7 +73,8 @@ public final class CombatManager {
 			if (!(entity instanceof LivingEntity living) || living == player) {
 				continue;
 			}
-			if (living instanceof ArmorStandEntity || !living.isAlive() || living.isRemoved() || living.isSpectator()) {
+			if (living instanceof ArmorStandEntity || !living.isAlive() || living.isRemoved() || living.isSpectator()
+					|| FakePlayerModule.isFake(living)) {
 				continue;
 			}
 			if (playersOnly && !(living instanceof PlayerEntity)) {

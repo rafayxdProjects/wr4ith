@@ -9,7 +9,9 @@ A lightweight Minecraft **1.21.11 Fabric** ghost client for private testing worl
 Small feature set, modular architecture, a three-panel dark menu, keybinds and a JSON config.
 
 > Use this client only in private testing environments (singleplayer or a server you own).
-> It contains no anti-cheat bypass code and never touches other players' inventories.
+> It never touches other players' inventories. Some modules change local movement, reach,
+> knockback or item timing; those changes can be seen and rejected by a server. See
+> COMPATIBILITY.md for each module.
 
 ## Releases
 
@@ -19,6 +21,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 | Version | Minecraft | Mod loader | Jar name | Summary |
 | --- | --- | --- | --- | --- |
+| [1.8.1](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.8.1) | 1.21.11 | Fabric | `wr4ith-1.8.1.jar` | Human aim for Kill Aura and Triggerbot, plus the 24 modules that 1.8 listed as not implemented (109 modules total). |
 | [1.8](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.8.0) | 1.21.11 | Fabric | `wr4ith-1.8.0.jar` | Module Expansion: new Movement and Base Finding categories, Combat/Render/Player/Misc/Fun additions and 3 new HUD widgets. |
 | [1.7](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.7.0) | 1.21.11 | Fabric | `wr4ith-1.7.0.jar` | Chaos Update: new FUN category with 11 visual modules, 6 useful modules and 7 new HUD widgets. |
 | [1.6](https://github.com/rafayxdProjects/wr4ith/releases/tag/v1.6) | 1.21.11 | Fabric | `wr4ith-1.6.jar` | Anti-Cheat Compatibility & Anarchy Update: test profiles, diagnostics, safe inventory path and audit fixes. |
@@ -32,7 +35,7 @@ Install **Java 21**, **Fabric Loader 0.18+** and **Fabric API 0.141.7+1.21.11**.
 
 See [CHANGELOG.md](CHANGELOG.md) for the changes in each version.
 Download the newest jar from the [latest release](https://github.com/rafayxdProjects/wr4ith/releases/latest).
-The source code in this repository is version 1.8.0.
+The source code in this repository is version 1.8.1.
 
 ## Build
 
@@ -42,7 +45,7 @@ Requirements: **JDK 21** and an internet connection for the first build.
 ./gradlew build
 ```
 
-The mod jar is written to `build/libs/wr4ith-1.8.0.jar` (ignore the `-sources` jar).
+The mod jar is written to `build/libs/wr4ith-1.8.1.jar` (ignore the `-sources` jar).
 On Windows use `gradlew.bat build`.
 
 To try it in a development client:
@@ -54,7 +57,7 @@ To try it in a development client:
 ### Install
 
 1. Install Fabric Loader 0.18 or newer for Minecraft 1.21.11.
-2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.8.0.jar` in `.minecraft/mods`.
+2. Put `fabric-api-0.141.7+1.21.11.jar` and `wr4ith-1.8.1.jar` in `.minecraft/mods`.
 3. Start the game.
 
 ## Usage
@@ -82,6 +85,34 @@ and out when GUI Animations are on. The window has three panels:
 - `Esc` closes the right panel field or keybind capture first, then closes the menu.
   Changes are saved to `config/ghostclient.json`.
 - Module keybinds work while no screen is open. Keybind toggles are saved immediately.
+
+## Added in 1.8.1 — Human Aim and Module Completion
+
+This update makes the head movement of Kill Aura and Triggerbot look human and adds the
+modules that 1.8 documented as not implemented. No existing module, category, keybind,
+config key or GUI element was removed or renamed. The GUI is unchanged.
+
+- **Human aim**: Kill Aura and Triggerbot now default to the new `Human` rotation mode.
+  It waits a short reaction time when a new target appears, turns fast at first and slow
+  near the target, adds a small overshoot that settles, adds small camera noise, makes
+  short random pauses, and rounds each turn to the mouse sensitivity step grid. It only
+  changes your view; it does not attack and sends no packets. Kill Aura keeps `None`,
+  `Snap` and `Smooth`; Triggerbot adds `None`, `Smooth` and `Human` plus speed, reaction
+  and jitter settings. Kill Aura adds `Reaction (ms)` and `Aim Jitter`.
+- **Combat**: Criticals, AutoShield, Reach, Velocity.
+- **Movement**: Fly, LongJump, NoSlow, Jesus.
+- **Render**: Chams (glow outline through walls), Fullbright.
+- **Player**: InventoryCleaner, InventoryTweaks, AntiHunger, FastUse, FastPlace, AutoFish.
+- **Misc**: BetterChat, PacketLogger, WorldTime.
+- **Fun**: FakePlayer (client-side only), CustomCape (64x32 PNG or built-in cape).
+- **Base Finding**: ChunkFinder, CaveFinder, TerrainAnalyzer.
+- **Total**: 109 modules (Combat 28, Player 12, Render 16, Misc 10, Anarchy 10, Fun 14,
+  Movement 12, Base Finding 7). All new modules are **Untested** in game; the risk notes
+  for each module are in COMPATIBILITY.md.
+- **Tests**: `./gradlew clean build` passes; `compatSelfTest` has 82 checks and
+  `moduleAuditSelfTest` has 2059 checks over 109 modules. In-game behaviour, the GUI, the
+  new mixins in a live client and anti-cheat compatibility were not run-tested.
+- Version 1.8.1, jar `wr4ith-1.8.1.jar`.
 
 ## Added in 1.8.0 — Module Expansion
 

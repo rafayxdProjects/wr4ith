@@ -5,6 +5,7 @@ import com.ghostclient.compat.ActionType;
 import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.event.AttackEvent;
 import com.ghostclient.module.Module;
+import com.ghostclient.module.combat.CriticalsModule;
 import com.ghostclient.module.combat.HitSelectModule;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -34,6 +35,12 @@ public abstract class ClientPlayerInteractionManagerMixin {
 	private void ghostclient$onAttack(PlayerEntity player, Entity target, CallbackInfo ci) {
 		GhostClient ghost = GhostClient.get();
 		if (ghost != null && target != null) {
+			// Criticals holds an attack back so the same attack can be sent again during the fall.
+			Module criticals = ghost.getModuleManager() == null ? null : ghost.getModuleManager().getById("criticals");
+			if (criticals instanceof CriticalsModule critical && critical.delayAttack(player, target)) {
+				ci.cancel();
+				return;
+			}
 			// HitSelect only filters direct manual clicks, never automated module attacks.
 			if (CompatMonitor.currentModuleId() == null && ghost.getModuleManager() != null) {
 				Module hitSelect = ghost.getModuleManager().getById("hit_select");

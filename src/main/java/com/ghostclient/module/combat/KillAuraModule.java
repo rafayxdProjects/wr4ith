@@ -2,6 +2,7 @@ package com.ghostclient.module.combat;
 
 import com.ghostclient.GhostClient;
 import com.ghostclient.combat.CombatManager;
+import com.ghostclient.combat.HumanRotation;
 import com.ghostclient.compat.CompatMonitor;
 import com.ghostclient.keybind.Keybind;
 import com.ghostclient.module.Category;
@@ -13,22 +14,21 @@ import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Hand;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 /**
  * Attacks the nearest valid target in range. Intended for private testing worlds only.
+ * The default Human rotation waits, eases, adds small noise and settles like a hand on
+ * a mouse. Snap and Smooth stay available for existing configs.
  */
 public final class KillAuraModule extends Module {
 	private static final String ROTATION_NONE = "None";
 	private static final String ROTATION_SNAP = "Snap";
 	private static final String ROTATION_SMOOTH = "Smooth";
+	private static final String ROTATION_HUMAN = "Human";
 
 	private final NumberSetting range = addSetting(
 			new NumberSetting("range", "Range", 3.0, 1.0, 6.0, 0.1));
@@ -37,14 +37,20 @@ public final class KillAuraModule extends Module {
 	private final NumberSetting minCooldown = addSetting(
 			new NumberSetting("cooldown", "Min Cooldown", 0.9, 0.5, 1.0, 0.05));
 	private final ModeSetting rotation = addSetting(
-			new ModeSetting("rotation", "Rotation", ROTATION_SMOOTH, ROTATION_NONE, ROTATION_SNAP, ROTATION_SMOOTH));
+			new ModeSetting("rotation", "Rotation", ROTATION_HUMAN, ROTATION_NONE, ROTATION_SNAP, ROTATION_SMOOTH,
+					ROTATION_HUMAN));
 	private final NumberSetting rotationSpeed = addSetting(
 			new NumberSetting("rot_speed", "Rotation Speed", 5.0, 1.0, 10.0, 0.5));
+	private final NumberSetting reaction = addSetting(
+			new NumberSetting("reaction", "Reaction (ms)", 110.0, 0.0, 500.0, 10.0));
+	private final NumberSetting jitter = addSetting(
+			new NumberSetting("jitter", "Aim Jitter", 0.35, 0.0, 2.0, 0.05));
 	private final BoolSetting playersOnly = addSetting(
 			new BoolSetting("players_only", "Players Only", false));
 	private final BoolSetting swing = addSetting(
 			new BoolSetting("swing", "Swing Hand", true));
 
+	private final HumanRotation humanRotation = new HumanRotation();
 	private long nextAttackNanos;
 	private LivingEntity target;
 
@@ -56,17 +62,20 @@ public final class KillAuraModule extends Module {
 	public void onWorldChange(ClientWorld world) {
 		target = null;
 		nextAttackNanos = 0L;
+		humanRotation.reset();
 	}
 
 	@Override
 	protected void onEnabled() {
 		nextAttackNanos = 0L;
+		humanRotation.reset();
 	}
 
 	@Override
 	protected void onDisabled() {
 		target = null;
 		nextAttackNanos = 0L;
+		humanRotation.reset();
 	}
 
 	@Override
@@ -75,22 +84,32 @@ public final class KillAuraModule extends Module {
 		ClientWorld world = client.world;
 		if (player == null || world == null || client.interactionManager == null || client.currentScreen != null) {
 			target = null;
+			humanRotation.clearTarget();
 			return;
 		}
 		if (!player.isAlive() || player.isSpectator()) {
 			target = null;
+			humanRotation.clearTarget();
 			return;
 		}
 
 		target = findTarget(player, world);
 		if (target == null) {
+			humanRotation.clearTarget();
 			return;
 		}
 
 		String rotationMode = rotation.getValue();
 		if (!ROTATION_NONE.equals(rotationMode)) {
-			applyRotation(player, target, ROTATION_SNAP.equals(rotationMode));
-			if (!ROTATION_SNAP.equals(rotationMode) && !isAimed(player, target)) {
+			boolean aimed;
+			if (ROTATION_HUMAN.equals(rotationMode)) {
+				aimed = humanRotation.aim(client, player, target, rotationSpeed.getValue().floatValue(),
+						reaction.getValue().floatValue(), jitter.getValue().floatValue());
+			} else {
+				applyRotation(player, target, ROTATION_SNAP.equals(rotationMode));
+				aimed = ROTATION_SNAP.equals(rotationMode) || isAimed(player, target);
+			}
+			if (!aimed) {
 				return;
 			}
 		}
@@ -160,22 +179,6 @@ public final class KillAuraModule extends Module {
 	}
 
 	private static boolean isAimed(ClientPlayerEntity player, LivingEntity target) {
-		Vec3d eye = player.getEyePos();
-		Vec3d point = target.getEyePos();
-		double dx = point.x - eye.x;
-		double dy = point.y - eye.y;
-		double dz = point.z - eye.z;
-		double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-		if (length < 0.05) {
-			return true;
-		}
-
-		double yaw = Math.toRadians(player.getYaw());
-		double pitch = Math.toRadians(player.getPitch());
-		double lookX = -Math.sin(yaw) * Math.cos(pitch);
-		double lookY = -Math.sin(pitch);
-		double lookZ = Math.cos(yaw) * Math.cos(pitch);
-		double dot = (dx * lookX + dy * lookY + dz * lookZ) / length;
-		return dot >= 0.99;
+		return HumanRotation.isAimed(player, target, 0.99F);
 	}
 }
